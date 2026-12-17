@@ -1,0 +1,15 @@
+// Game pad input. Vodka reads pads through its own SDL3 (so PlayStation pads work), so this asks that same SDL for
+// the pads it already opened, and XInput as well.
+#pragma once
+#include <cstdint>
+#include <string>
+
+namespace vp::pad {
+enum class Button { South = 0, East = 1, RightStick = 8 };   // SDL's numbers; South is Xbox A / PlayStation cross
+bool playStation();   // the pad Vodka opened is a PlayStation one (its buttons are marked with shapes, not letters)
+std::string describe();   // the devices the checks see, for the log
+bool connected();   // a pad is plugged in (XInput, or one Vodka opened through SDL)
+bool down(Button b);
+int direction();   // -1 up, +1 down, 0 neither: the D-pad or the left stick
+uint64_t signature();   // changes when any button or stick moves (a stick's drift is ignored)
+}
