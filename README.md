@@ -6,11 +6,11 @@ Fixes and small additions for GTA VI on [Vodka](https://github.com/skuza-oss/vod
 
 ## Install
 
-1. Download [VicePatch.dll](https://github.com/HexAbyss/vice-patch/releases/latest/download/VicePatch.dll).
-2. Put it in Vodka's `mods` folder (Vodka launcher: **Mods > Open folder**).
+1. Download [VicePatch.zip](https://github.com/HexAbyss/vice-patch/releases/latest/download/VicePatch.zip).
+2. Extract it into Vodka's `mods` folder (Vodka launcher: **Mods > Open folder**). The zip holds `VicePatch.dll` and the licence at the top, so extract straight into `mods`.
 3. Start the game.
 
-No installer, no command prompt, no extra folder. To remove it, delete the file.
+No installer, no command prompt, no extra folder. To remove it, delete `VicePatch.dll`.
 
 ## What it does
 
