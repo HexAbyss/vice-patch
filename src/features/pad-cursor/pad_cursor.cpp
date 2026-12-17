@@ -42,5 +42,5 @@ void tick(const Context& c) {
 }
 }  // namespace
 
-const Feature feature = {"pad-cursor", init, tick};
+const Feature feature = {"pad-cursor", init, tick, nullptr, nullptr, true};   // in the first block: the pointer must stay hidden over the updater's page too
 }  // namespace vp::pad_cursor
