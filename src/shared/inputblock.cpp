@@ -22,6 +22,7 @@ bool g_installed;
 int g_tries;
 ULONGLONG g_nextTry;
 std::atomic<bool> g_blockOn, g_maskUpOn, g_maskDownOn;
+std::atomic<int> g_holds;   // screens and questions that keep all input from the game; release() and set() leave them alone
 std::atomic<ULONGLONG> g_beat;   // the loop's last tick: if it stalls, whatever it asked to hide is shown to the game again
 constexpr ULONGLONG kStallMs = 250;
 bool alive() { return GetTickCount64() - g_beat < kStallMs; }
@@ -33,7 +34,7 @@ void (*g_onRead)();
 std::atomic<uint32_t> g_padCalls, g_padPressed, g_keyCalls, g_keysSeen, g_stateCalls;
 std::atomic<uint32_t> g_lastButtons;
 
-bool blockOn() { return g_blockOn && alive(); }
+bool blockOn() { return (g_blockOn || g_holds > 0) && alive(); }
 bool maskUp() { return g_maskUpOn && alive(); }
 bool maskDown() { return g_maskDownOn && alive(); }
 bool keysBlocked() { return blockOn() || GetTickCount64() < g_keysQuietUntil; }
@@ -132,8 +133,8 @@ bool swap(uintptr_t* slot, void* mine, void** original) {
 }  // namespace
 
 namespace vp::inputblock {
-void install() {
-    if (g_installed || g_tries >= 3 || GetTickCount64() < g_nextTry) return;
+void install(bool keepTrying) {
+    if (g_installed || g_tries >= (keepTrying ? 15 : 3) || GetTickCount64() < g_nextTry) return;
     g_nextTry = GetTickCount64() + 2000;
     g_tries++;
     uintptr_t* t = findReadingTable();
@@ -157,6 +158,11 @@ void press(unsigned buttons) { g_inject = buttons; }
 void maskMove(bool up, bool down) { g_maskUpOn = up; g_maskDownOn = down; }
 
 void heartbeat() { g_beat = GetTickCount64(); }
+
+void hold(bool on) {
+    if (on) g_holds++;
+    else if (g_holds > 0 && --g_holds == 0) g_keysQuietUntil = GetTickCount64() + 300;
+}
 
 void release() {
     g_blockOn = false;

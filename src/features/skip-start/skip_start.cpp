@@ -1,6 +1,6 @@
 // Passes the title screen that waits for a click on "Player" (see README.md in this folder).
 #include "skip_start.h"
-#include <cstdlib>
+#include "shared/gamestart.h"
 #include "shared/input.h"
 #include "shared/inputblock.h"
 #include "shared/lastinput.h"
@@ -9,7 +9,6 @@
 
 namespace vp::skip_start {
 namespace {
-constexpr int kInk[3] = {32, 32, 44};          // the screen's flat colour, as the game draws it
 constexpr ULONGLONG kFlatMs = 1000;            // how long the screen must have been flat before the key is sent
 constexpr ULONGLONG kRetryMs = 1500;           // the game may not be listening yet: the key is sent again after this
 constexpr int kMaxTries = 12;
@@ -18,24 +17,6 @@ constexpr unsigned kPadA = 0x4;                // A in the bits of Vodka's pad s
 
 ULONGLONG g_flatSince, g_lastTry, g_padUntil;
 int g_tries;
-
-// The whole client area has one colour: nine points, the corners, the middle and the sides, all within a few levels of it.
-bool flat(HWND game) {
-    RECT rc;
-    POINT origin{0, 0};
-    if (!GetClientRect(game, &rc) || !ClientToScreen(game, &origin) || rc.right < 200 || rc.bottom < 200) return false;
-    HDC screen = GetDC(nullptr);
-    if (!screen) return false;
-    bool ok = true;
-    for (int i = 0; i < 9 && ok; i++) {
-        int x = origin.x + (i % 3) * (rc.right - 20) / 2 + 10, y = origin.y + (i / 3) * (rc.bottom - 140) / 2 + 10;
-        COLORREF c = GetPixel(screen, x, y);
-        ok = c != CLR_INVALID && abs((int)GetRValue(c) - kInk[0]) <= 3 && abs((int)GetGValue(c) - kInk[1]) <= 3 &&
-             abs((int)GetBValue(c) - kInk[2]) <= 3;
-    }
-    ReleaseDC(nullptr, screen);
-    return ok;
-}
 
 // The "Player" prompt of that screen is the Shift key, so Shift is pressed.
 void pressShift() {
@@ -56,7 +37,7 @@ bool init() { return true; }
 void tick(const Context& c) {
     lastinput::watch();
     if (g_padUntil && c.now >= g_padUntil) { inputblock::press(0); g_padUntil = 0; }
-    bool up = c.window && c.focused && !c.pauseMenuOpen && flat(c.window);
+    bool up = gamestart::titleUp();
     hidePointer(up);   // the pointer has no use on this screen, whatever the input
     if (!up || g_tries >= kMaxTries) { g_flatSince = 0; return; }
     if (!g_flatSince) { g_flatSince = c.now; log("skip-start: the title screen is up"); }

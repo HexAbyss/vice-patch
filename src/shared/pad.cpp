@@ -36,6 +36,9 @@ WORD xinputMask(vp::pad::Button b) {
     switch (b) {
     case vp::pad::Button::South: return XINPUT_GAMEPAD_A;
     case vp::pad::Button::East: return XINPUT_GAMEPAD_B;
+    case vp::pad::Button::West: return XINPUT_GAMEPAD_X;
+    case vp::pad::Button::LeftShoulder: return XINPUT_GAMEPAD_LEFT_SHOULDER;
+    case vp::pad::Button::RightShoulder: return XINPUT_GAMEPAD_RIGHT_SHOULDER;
     default: return XINPUT_GAMEPAD_RIGHT_THUMB;
     }
 }
