@@ -6,7 +6,7 @@
 namespace vp::update_feature {
 constexpr char kName[] = "Vice Patch";   // also what update.json must say
 constexpr char kRepo[] = "HexAbyss/vice-patch";
-constexpr char kVersion[] = "0.1.1-alpha";
+constexpr char kVersion[] = "0.1.1";
 constexpr wchar_t kDllName[] = L"VicePatch.dll";   // the file the update replaces; under another name, updates stay off
 constexpr uint8_t kKey[64] = {
     0x20, 0xfa, 0x4b, 0x1f, 0x5e, 0x0f, 0xd6, 0x5a, 0xf9, 0x97, 0x2f, 0xbe, 0xaf, 0x63, 0x0d, 0x5f,
