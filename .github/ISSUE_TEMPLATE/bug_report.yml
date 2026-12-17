@@ -1,0 +1,66 @@
+name: Bug report
+description: Something in the patch does not work on Vodka
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vice Patch is tested on Vodka only. Please read [Support](https://github.com/HexAbyss/vice-patch/blob/main/SUPPORT.md) first.
+  - type: input
+    id: version
+    attributes:
+      label: Vice Patch version
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: vodka
+    attributes:
+      label: Vodka version
+      description: From the Vodka launcher.
+    validations:
+      required: true
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Which feature
+      options:
+        - Exit game (pause menu row)
+        - Skip start (title screen)
+        - Pad cursor (pointer hidden with a pad)
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Windows, GPU and input device
+      placeholder: e.g. Windows 11, RTX 4070, DualSense through Steam Input
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Game language
+      description: The language set inside the game.
+      placeholder: e.g. Português (Brasil)
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The contents of `VicePatch.log`, from the run where it happened.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checked
+      options:
+        - label: The DLL is in Vodka's `mods` folder and I restarted the game after copying it.
+        - label: This is not about online play or another emulator.

@@ -1,0 +1,118 @@
+#include "shared/game.h"
+#include <windows.h>
+#include "shared/log.h"
+
+namespace {
+constexpr uintptr_t kLookPull = 0x00e4e3d0;   // a function whose first bytes identify the build
+constexpr uint8_t kPrologue[8] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53};
+constexpr uintptr_t kFrontend = 0x09848c01, kUserPause = 0x0abbe2e0, kMenuPause = 0x0abbe2e1, kSysPause = 0x07446278,
+                    kExtraPause = 0x07453ed0;
+constexpr uintptr_t kHudManager = 0x0999abd8, kHudStateVfn = 0x04df8430;
+constexpr uint32_t kHudPauseMenu = 0x01c46ad2, kHudShopMenu = 0x4ce02008;   // joaat hashes of the HUD components
+uintptr_t g_base;
+
+template <class T> bool peek(uintptr_t addr, T& out) {
+    __try { out = *reinterpret_cast<const volatile T*>(addr); return true; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+bool plausible(uint64_t p) { return p >= 0x10000 && (p >> 47) == 0 && (p & 3) == 0; }
+
+// The HUD manager keeps its components in a table sorted by hash, 16 bytes an entry. A component shows when its
+// state byte says so (the title's own test, as Vodka found it).
+// The HUD manager keeps its components in a table sorted by hash, 16 bytes an entry.
+uint64_t findComponent(uint32_t hash) {
+    uint64_t mgr, entries;
+    uint16_t count;
+    if (!peek(g_base + kHudManager, mgr) || !plausible(mgr) || !peek(mgr + 0x20, entries) || !peek(mgr + 0x28, count) ||
+        count < 1 || count > 4096 || !plausible(entries))
+        return 0;
+    size_t lo = 0, hi = count;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        uint32_t h;
+        if (!peek(entries + mid * 16, h)) return 0;
+        if (h < hash) { lo = mid + 1; continue; }
+        if (h > hash) { hi = mid; continue; }
+        uint64_t comp;
+        return peek(entries + mid * 16 + 8, comp) && plausible(comp) ? comp : 0;
+    }
+    return 0;
+}
+
+bool hudShows(uint32_t hash) {
+    uint64_t mgr, entries;
+    uint16_t count;
+    if (!peek(g_base + kHudManager, mgr) || !plausible(mgr) || !peek(mgr + 0x20, entries) || !peek(mgr + 0x28, count) ||
+        count < 1 || count > 4096 || !plausible(entries))
+        return false;
+    size_t lo = 0, hi = count;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        uint32_t h;
+        if (!peek(entries + mid * 16, h)) return false;
+        if (h < hash) { lo = mid + 1; continue; }
+        if (h > hash) { hi = mid; continue; }
+        uint64_t comp, vtbl, fn;
+        uint8_t kind;
+        uint16_t flag;
+        uint32_t vis;
+        if (!peek(entries + mid * 16 + 8, comp) || !plausible(comp) || !peek(comp, vtbl) || !plausible(vtbl) ||
+            !peek(vtbl + 0x28, fn) || fn != g_base + kHudStateVfn || !peek(comp + 0x3a, kind) || kind != 2 ||
+            !peek(comp + 0x38, flag) || flag != 0 || !peek(comp + 0x34, vis))
+            return false;
+        return (vis & 2) != 0 || (vis & 1) == 0;
+    }
+    return false;
+}
+
+bool isGame(uintptr_t base) {
+    uint16_t mz;
+    if (!peek(base, mz) || mz != 0x5A4D) return false;
+    for (int i = 0; i < 8; i++) {
+        uint8_t b;
+        if (!peek(base + kLookPull + i, b) || b != kPrologue[i]) return false;
+    }
+    return true;
+}
+}  // namespace
+
+namespace game {
+uintptr_t base() { return g_base; }
+uintptr_t hudComponent(uint32_t hash) { return g_base ? findComponent(hash) : 0; }
+// Finds the title's image. It is mapped by Vodka's own loader, so it is not in the module list: look at the start of
+// every allocation for a PE header with the right function inside.
+bool attach() {
+    if (g_base) return true;
+    static bool reported;
+    if (isGame(0x140000000ull)) return g_base = 0x140000000ull, vp::log("game image at the preferred base"), true;
+    MEMORY_BASIC_INFORMATION mbi;
+    for (uintptr_t p = 0x10000; p < 0x7FFFFFFE0000ull && VirtualQuery(reinterpret_cast<void*>(p), &mbi, sizeof mbi); p += mbi.RegionSize) {
+        uintptr_t at = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+        uint16_t mz;
+        if (mbi.State != MEM_COMMIT || mbi.AllocationBase != mbi.BaseAddress || !peek(at, mz) || mz != 0x5A4D) continue;
+        if (isGame(at)) return g_base = at, vp::log("game image at %p", mbi.BaseAddress), true;
+        if (!reported) {
+            uint8_t b[8] = {};
+            for (int i = 0; i < 8; i++) peek(at + kLookPull + i, b[i]);
+            vp::log("a PE image at %p (type %lx) is not the supported build: bytes at the check %02x %02x %02x %02x %02x %02x %02x %02x",
+                    mbi.BaseAddress, mbi.Type, b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+        }
+    }
+    if (!reported) vp::log("no game image found yet"), reported = true;
+    return false;
+}
+
+bool read(State& s) {
+    if (!(g_base && peek(g_base + kFrontend, s.frontend) && peek(g_base + kUserPause, s.userPause) &&
+          peek(g_base + kMenuPause, s.menuPause) && peek(g_base + kSysPause, s.sysPause) &&
+          peek(g_base + kExtraPause, s.extraPause)))
+        return false;
+    s.hudPause = hudShows(kHudPauseMenu);
+    s.hudShop = hudShows(kHudShopMenu);
+    return true;
+}
+
+// The pause menu is the HUD component that Vodka also uses to tell it apart. The other bytes are logged to check this.
+bool pauseMenuOpen(const State& s) { return s.hudPause != 0; }
+}  // namespace game
