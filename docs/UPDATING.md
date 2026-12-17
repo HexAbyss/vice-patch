@@ -44,7 +44,7 @@ One time: `powershell -File scripts\sign-update.ps1 -NewKey`. It saves the priva
 For each release:
 
 1. Set `kVersion` in `src/features/update/config.h` and run `build.bat`.
-2. `powershell -File scripts\sign-update.ps1 -Name "Vice Patch" -Version <version> -Files build\dist\VicePatch.dll -Out dist`, adding `-Notes` for the release notes: a text, or `@{ en = '...'; 'pt-BR' = '...' }` for one per language.
+2. `powershell -File scripts\sign-update.ps1 -Name "Vice Patch" -Version <version> -Files build\dist\VicePatch.dll -Out dist`, adding `-Notes` for the release notes: a text, or `@{ en = '...'; 'pt-BR' = '...' }` for one per language. A table of texts only works when the script is run from a PowerShell prompt (`.\scripts\sign-update.ps1 ...`), not through `powershell -File`, which turns it into a string.
 3. Make `VicePatch.zip` as before.
 4. Create the release with the tag `v<version>` and upload `VicePatch.zip`, `update.json`, `update.json.sig` and `VicePatch.dll.upd`.
 
