@@ -9,5 +9,6 @@ void onGameRead(void (*fn)());   // fn runs on the thread that reads the pad, ea
 void maskMove(bool up, bool down);   // while on, the game sees no "up" and/or no "down" (D-pad, left stick, arrows, W and S)
 void press(unsigned buttons);   // adds these pad buttons (Vodka's bits, A is 0x4) to what the game reads, until press(0)
 void release();          // ends set(true) at once, so what is held reaches the game as a fresh press
+void heartbeat();      // the loop calls this every tick; if it stops for a moment (a stall), the block lifts itself
 void set(bool on);     // while on, the game sees no pad and no keyboard input
 }

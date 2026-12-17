@@ -4,7 +4,11 @@
 // that row as a plain one. The keys are kept to give the look back.
 #include "pausemenu.h"
 #include <windows.h>
+#include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <mutex>
+#include <string>
 #include <unordered_set>
 #include <vector>
 #include "game.h"
@@ -34,7 +38,7 @@ bool inImage(uint64_t p) { return p >= g_base && p < g_end; }
 bool plausible(uint64_t p) { return p >= 0x10000 && (p >> 47) == 0 && (p & 7) == 0; }
 
 // The pause list: a widget of six or more rows, each with a highlight child first among its own children.
-bool isPauseList(uintptr_t w) {
+bool isPauseList(uintptr_t w, bool needShown = true) {
     int32_t count;
     uint64_t vtbl, children;
     if (!peek(w, vtbl) || !inImage(vtbl) || !peek(w + kChildrenCount, count) || count < 6 || count > 64 ||
@@ -47,29 +51,89 @@ bool isPauseList(uintptr_t w) {
         uint8_t shown;
         if (peek(children + i * 8, row) && plausible(row) && peek(row, rowTbl) && rowTbl == g_base + kRowWidget &&
             peek(row + kChildrenCount, n) && n >= 1 && peek(row + kChildren, kids) && plausible(kids) && peek(kids, first) &&
-            plausible(first) && peek(first, ftbl) && ftbl == g_base + kHighlight && peek(row + 0x155, shown) && shown == 1)
+            plausible(first) && peek(first, ftbl) && ftbl == g_base + kHighlight && peek(row + 0x155, shown) && (shown == 1 || !needShown))
             rows++;
     }
     return rows >= 6;
 }
 
-// A breadth-first walk over the pointers in the first 0x200 bytes of the objects reachable from the pause component.
-uintptr_t g_list;   // the list found last, checked again before it is used
+// Where the pause list is, as a path of pointer slots from the pause component. A search on a worker thread finds the path
+// once (a breadth-first walk over the pointers in the first 0x200 bytes of each object); after that, finding the list is a few
+// reads, so the loop can ask on every tick whether the main pause list is on screen, and a submenu (where it is not) shows at once.
+constexpr int kMaxPath = 48;
+constexpr ULONGLONG kSearchMs = 5000;
+struct Path { int n; int slot[kMaxPath]; };
+std::mutex g_pathLock;
+Path g_path;
+bool g_known;
+std::atomic<bool> g_searching;
+std::atomic<uintptr_t> g_addr;
+std::string g_pathInfo;   // the path as found, for the log: each hop's slot and the type of the object it leaves from   // the list as last seen: it stays put while the menu exists, so it is checked first
 
-uintptr_t findList() {
-    if (g_list && isPauseList(g_list)) return g_list;
-    g_list = 0;
-    uintptr_t comp = game::hudComponent(kHudPauseMenu);
-    if (!comp) return 0;
-    std::vector<uintptr_t> nodes{comp};
-    std::unordered_set<uint64_t> seen{comp};
-    for (size_t i = 0; i < nodes.size() && nodes.size() < 600000; i++) {
-        if (isPauseList(nodes[i])) return g_list = nodes[i];
-        uint64_t buf[0x40];
-        if (!copyMem(buf, nodes[i], sizeof buf)) continue;
-        for (uint64_t p : buf)
-            if (plausible(p) && !inImage(p) && seen.insert(p).second) nodes.push_back(p);
+uintptr_t viaPath() {
+    Path p;
+    {
+        std::lock_guard<std::mutex> lock(g_pathLock);
+        if (!g_known) return 0;
+        p = g_path;
     }
+    uintptr_t at = game::hudComponent(kHudPauseMenu);
+    for (int i = 0; at && i < p.n; i++) {
+        uint64_t next;
+        at = peek(at + p.slot[i] * 8, next) && plausible(next) && !inImage(next) ? next : 0;
+    }
+    return at && isPauseList(at) ? at : 0;
+}
+
+// The list when the main pause list is on screen, else 0: the address last seen if it still is one, else the path from the component.
+uintptr_t resolve() {
+    uintptr_t a = g_addr;
+    if (a && isPauseList(a)) return a;
+    a = viaPath();
+    if (a) g_addr = a;
+    return a;
+}
+
+DWORD WINAPI searchThread(void*) {
+    ULONGLONG started = GetTickCount64();
+    struct Node { uint64_t at; int parent, slot; };
+    std::vector<Node> nodes;
+    std::unordered_set<uint64_t> seen;
+    int found = -1;
+    if (uintptr_t comp = game::hudComponent(kHudPauseMenu)) {
+        nodes.push_back({comp, -1, 0});
+        seen.insert(comp);
+    }
+    for (size_t i = 0; i < nodes.size() && nodes.size() < 600000 && found < 0; i++) {
+        if ((i & 0x3ff) == 0 && GetTickCount64() - started > kSearchMs) break;
+        if (isPauseList(nodes[i].at)) { found = (int)i; break; }
+        uint64_t buf[0x40];
+        if (!copyMem(buf, nodes[i].at, sizeof buf)) continue;
+        for (int k = 0; k < 0x40; k++)
+            if (plausible(buf[k]) && !inImage(buf[k]) && seen.insert(buf[k]).second) nodes.push_back({buf[k], (int)i, k});
+    }
+    Path path{};
+    for (int at = found; at > 0 && path.n < kMaxPath; at = nodes[at].parent) path.slot[path.n++] = nodes[at].slot;
+    bool ok = found >= 0 && (found == 0 || nodes[found].parent >= 0) && path.n < kMaxPath;
+    if (ok) {
+        std::reverse(path.slot, path.slot + path.n);
+        std::lock_guard<std::mutex> lock(g_pathLock);
+        g_path = path;
+        g_known = true;
+        g_pathInfo.clear();
+        uint64_t vt = 0;
+        for (int at = found, k = path.n; k > 0; at = nodes[at].parent, k--) {
+            char b[48];
+            peek(nodes[nodes[at].parent].at, vt);
+            snprintf(b, sizeof b, " %d:%llx", nodes[at].slot, (unsigned long long)(inImage(vt) ? vt - g_base : 0));
+            g_pathInfo = std::string(b) + g_pathInfo;
+        }
+    }
+    if (found >= 0) g_addr = nodes[found].at;
+    log("pausemenu: the search for the pause list %s after %llu ms (%zu objects%s)", ok ? "found it" : "found nothing",
+        GetTickCount64() - started, nodes.size(), ok ? "" : ", it will try again when the menu is next opened");
+    if (ok) { std::lock_guard<std::mutex> lock(g_pathLock); log("pausemenu: the path, as slot:type of the object it leaves from:%s", g_pathInfo.c_str()); }
+    g_searching = false;
     return 0;
 }
 
@@ -131,11 +195,50 @@ bool setup() {
     return true;
 }
 
-void prepare() { if (setup()) findList(); }
+bool known() { std::lock_guard<std::mutex> lock(g_pathLock); return g_known || g_addr; }
+
+// For the log, when the list is expected on screen and is not: what each way of finding it says.
+void explain() {
+    uintptr_t a = g_addr, v = viaPath();
+    int32_t count = -1;
+    uint64_t children = 0;
+    if (a) { peek(a + kChildrenCount, count); peek(a + kChildren, children); }
+    int rows = 0;
+    for (int i = 0; a && count > 0 && count <= 64 && i < count; i++) {
+        uint64_t row;
+        uint8_t shown;
+        if (peek(children + i * 8, row) && peek(row + 0x155, shown) && shown == 1) rows++;
+    }
+    {
+        Path p;
+        { std::lock_guard<std::mutex> lock(g_pathLock); p = g_path; }
+        uintptr_t at = game::hudComponent(kHudPauseMenu);
+        for (int i = 0; at && i < p.n; i++) {
+            uint64_t next = 0;
+            bool ok = peek(at + p.slot[i] * 8, next);
+            if (!ok || !plausible(next) || inImage(next)) { log("pausemenu: the path breaks at hop %d of %d: slot %d of %p holds %llx", i, p.n, p.slot[i], reinterpret_cast<void*>(at), (unsigned long long)next); break; }
+            at = next;
+        }
+    }
+    log("pausemenu: the list is not on screen: last address %p (valid %d, %d children, %d rows shown), by the path %p, component %p",
+        reinterpret_cast<void*>(a), a && isPauseList(a), count, rows, reinterpret_cast<void*>(v),
+        reinterpret_cast<void*>(game::hudComponent(kHudPauseMenu)));
+}
+
+void search() {
+    if (!setup() || g_searching.exchange(true)) return;
+    HANDLE t = CreateThread(nullptr, 0, searchThread, nullptr, 0, nullptr);
+    if (t) CloseHandle(t); else g_searching = false;
+}
+
+// The list object still stands (it may be hidden, as it is in a submenu); false once the game has freed it.
+bool alive() { uintptr_t a = g_addr; return a && isPauseList(a, false); }
+
+bool listVisible() { return (g_base || setup()) && resolve(); }
 
 bool deselect(int row) {
     if (!setup()) return false;
-    uintptr_t list = findList();
+    uintptr_t list = resolve();
     uint64_t rows = 0, to = 0, from = 0;
     int32_t count = 0;
     int ref = row < 5 ? row + 1 : row - 1;
