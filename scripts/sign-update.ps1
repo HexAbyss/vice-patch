@@ -7,7 +7,7 @@
   Makes the signing key once and prints the public half for src/features/update/config.h.
 
 .EXAMPLE
-  scripts\sign-update.ps1 -Name "Vice Patch" -Version 0.1.1-alpha -Files build\dist\VicePatch.dll -Out dist [-Notes "a few lines about the release"]
+  scripts\sign-update.ps1 -Name "Vice Patch" -Version 0.1.1 -Files build\dist\VicePatch.dll -Out dist [-Notes "a few lines about the release"]
   Writes update.json, update.json.sig and the files (each named <file>.upd) to dist. Upload all of them to the release.
   -Notes may also be one text per language, which the page shows in the player's language (English when there is none):
   -Notes @{ en = 'Fixes the Exit row.'; 'pt-BR' = 'Corrige a linha Sair.' }
