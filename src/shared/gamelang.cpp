@@ -1,6 +1,7 @@
 // The game keeps its pause menu texts in memory, in UTF-16 and also in UTF-8 ("Photo Studio", "Settings", "Estúdio de fotos",
 // "Configurações"), among the objects the pause menu's HUD component leads to. A language is told from which of its words for two
-// of the entries are found there as whole strings. Changing the language in the game needs a restart, so one answer lasts.
+// of the entries are found there as whole strings. The language can change while the game runs (it reloads its texts behind its
+// loading screen), so the search is made again each time the pause menu opens, and the latest answer is the one kept.
 // Only Portuguese and English were checked against the game; the others are the translations the exit feature uses, plus the
 // other common words, and give no answer when the game words them differently.
 #include "gamelang.h"
@@ -38,7 +39,7 @@ struct Needle { int locale; std::wstring wide; std::string utf8; bool studio; };
 std::vector<Needle> g_needles;
 std::unordered_set<wchar_t> g_first16;
 bool g_first8[256];
-std::atomic<int> g_state;   // 0 not started, 1 running, 2 answered, 3 searched without an answer (tried again at the next call)
+std::atomic<int> g_state;   // 0 not started, 1 running, 2 answered, 3 searched without an answer
 std::atomic<const wchar_t*> g_result{nullptr};
 
 bool copyMem(void* dst, uintptr_t src, size_t n) {
@@ -99,7 +100,9 @@ DWORD WINAPI search(void*) {
     for (int l = 0; l < kLocales; l++)
         if (score[l] > 0 && (best < 0 || score[l] > score[best])) best = l;
     if (best < 0) { log("gamelang: no pause menu text found among %zu objects", order.size()); g_state = 3; return 0; }
-    log("gamelang: the game shows %ls (%d matches among %zu objects)", kWords[best].locale, score[best], order.size());
+    const wchar_t* before = g_result;
+    log("gamelang: the game shows %ls (%d matches among %zu objects)%s", kWords[best].locale, score[best], order.size(),
+        before && before != kWords[best].locale ? ", the language changed" : "");
     g_result = kWords[best].locale;
     g_state = 2;
     return 0;
@@ -107,8 +110,7 @@ DWORD WINAPI search(void*) {
 }  // namespace
 
 void start() {
-    int idle = 0, again = 3;
-    if (!g_state.compare_exchange_strong(idle, 1) && !g_state.compare_exchange_strong(again, 1)) return;
+    if (g_state.exchange(1) == 1) return;   // a search is already running
     HANDLE t = CreateThread(nullptr, 0, search, nullptr, 0, nullptr);
     if (t) CloseHandle(t); else g_state = 3;
 }
