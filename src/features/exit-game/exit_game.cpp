@@ -14,14 +14,16 @@
 namespace vp::exit_game {
 namespace {
 // The game's pause menu slides in; our list waits for it to settle. Tune this to the game's animation.
-constexpr ULONGLONG kShowDelayMs = 400;
+constexpr ULONGLONG kShowDelayMs = 200;
 constexpr ULONGLONG kHoldMs = 400;   // how long the last seen selection stands while the game's bar moves between rows
 constexpr ULONGLONG kForceMs = 10000;   // the game is ended if it has not closed this long after "yes"
 
 ULONGLONG g_openedAt, g_closeAt, g_selSeen;
 int g_sel = -1;   // the game's selected row, when last seen
 bool g_dialog;
-bool g_prepared;   // the pause list was looked up for this opening of the menu
+bool g_asked;   // the language was read for this opening of the menu
+bool g_explained;   // the log said why the list was not on screen, for this opening of the menu
+bool g_shownLogged;   // how long the row took to appear was logged for this opening of the menu
 bool g_dimmed;   // the game's selected row is drawn plain, because ours is the lit one
 int g_focus = -1;   // the game's row the selection came from when our row took it (first or last); -1 when our row is not selected
 struct Keys { bool south, east, enter, back, click; int dir; } g_prev;
@@ -51,7 +53,9 @@ void reset() {
     g_dimmed = false;   // the game's widgets are gone or about to be, so nothing is given back
     g_sel = -1;
     g_selSeen = 0;
-    g_prepared = false;
+    g_asked = false;
+    g_explained = false;
+    g_shownLogged = false;
 }
 
 // The game's row gets its selected look back, before anything moves the game's selection.
@@ -59,6 +63,16 @@ void undim() {
     if (!g_dimmed) return;
     pausemenu::restore();
     g_dimmed = false;
+}
+
+// The game left its main pause list (a submenu is up): nothing of ours stays on screen or holds the game's input.
+void away() {
+    undim();
+    overlay::listHide();
+    inputblock::release();
+    g_focus = -1;
+    g_sel = -1;
+    g_selSeen = 0;
 }
 
 // Our row stops being the selected one. `toGame` lets the key that did it reach the game, which then moves its own
@@ -73,6 +87,7 @@ void leave(bool toGame) {
 }
 
 void tick(const Context& c) {
+    inputblock::heartbeat();
     if (g_closeAt && c.now > g_closeAt) {
         log("exit-game: the game did not close, ending the process");
         ExitProcess(0);
@@ -85,12 +100,27 @@ void tick(const Context& c) {
         return;
     }
     inputblock::install();
-    if (!g_openedAt) g_openedAt = c.now;
+    if (!g_openedAt) {
+        g_openedAt = c.now;
+    }
+    // Whether the game's main pause list is up is read from its memory, a few reads. In a submenu (Game, Audio...) it is not,
+    // and then nothing of ours is drawn or selected, and the game keeps its input. The question stays up once opened.
+    if (!pausemenu::listVisible() && !g_dialog) {
+        away();
+        // The game builds the list again each time the menu opens. If the one we knew is gone, look for the new one (on a worker
+        // thread: the loop never waits for it). A list that only is hidden, as in a submenu, is not looked for again.
+        if (!g_explained && c.now - g_openedAt > 300 && !pausemenu::alive()) {
+            g_explained = true;
+            pausemenu::explain();
+            pausemenu::search();
+        }
+        return;
+    }
     static ULONGLONG nextReport;
     if (g_dialog && c.now >= nextReport) { nextReport = c.now + 1000; inputblock::report(); }
     ULONGLONG shown = c.now - g_openedAt;
     if (shown < kShowDelayMs) return;
-    if (!g_prepared) { g_prepared = true; pausemenu::prepare(); gamelang::start(); }   // the language is read from the game once per opening of the menu
+    if (!g_asked) { g_asked = true; gamelang::start(); }   // the language is read from the game once per opening of the menu
 
     const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
     bool pressed = k.dir != was.dir;   // a new direction (an edge)
@@ -151,6 +181,7 @@ void tick(const Context& c) {
         undim();
     }
     overlay::listShow(c.window, text, lit);
+    if (!g_shownLogged) { g_shownLogged = true; log("exit-game: the row is up %llu ms after the menu opened", shown); }
     if (g_dialog) overlay::dialogShow(c.window, text, c.device);
 }
 }  // namespace

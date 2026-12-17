@@ -44,7 +44,7 @@ DWORD WINAPI run(LPVOID) {
     game::State last{};
     ULONGLONG nextAttach = 0;
     for (;;) {
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, 33, QS_ALLINPUT);
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
 
@@ -70,8 +70,11 @@ DWORD WINAPI run(LPVOID) {
         bool focused = gw && !IsIconic(gw) && front && (front == gw || GetWindowThreadProcessId(front, nullptr) == GetCurrentThreadId());
         vp::updateInput();
         vp::Context c{s, game::pauseMenuOpen(s), gw, focused, vp::lastDevice(), locale, now};
-        for (int i = 0; i < vp::kFeatureCount && i < 16; i++)
+        for (int i = 0; i < vp::kFeatureCount && i < 16; i++) {
+            ULONGLONG began = GetTickCount64();
             if (on[i]) vp::kFeatures[i].tick(c);
+            if (ULONGLONG took = GetTickCount64() - began; took > 100) vp::log("%s: a tick took %llu ms", vp::kFeatures[i].name, took);
+        }
     }
 }
 }  // namespace
