@@ -21,7 +21,10 @@ PadFn g_pad;
 bool g_installed;
 int g_tries;
 ULONGLONG g_nextTry;
-std::atomic<bool> g_block, g_maskUp, g_maskDown;
+std::atomic<bool> g_blockOn, g_maskUpOn, g_maskDownOn;
+std::atomic<ULONGLONG> g_beat;   // the loop's last tick: if it stalls, whatever it asked to hide is shown to the game again
+constexpr ULONGLONG kStallMs = 250;
+bool alive() { return GetTickCount64() - g_beat < kStallMs; }
 std::atomic<ULONGLONG> g_keysQuietUntil;   // the keyboard stays blocked a moment after the panel closes
 std::atomic<uint32_t> g_inject;            // pad buttons added to what the game reads
 std::atomic<uint32_t> g_held;              // pad buttons pressed while blocked, hidden until they are let go
@@ -30,7 +33,10 @@ void (*g_onRead)();
 std::atomic<uint32_t> g_padCalls, g_padPressed, g_keyCalls, g_keysSeen, g_stateCalls;
 std::atomic<uint32_t> g_lastButtons;
 
-bool keysBlocked() { return g_block || GetTickCount64() < g_keysQuietUntil; }
+bool blockOn() { return g_blockOn && alive(); }
+bool maskUp() { return g_maskUpOn && alive(); }
+bool maskDown() { return g_maskDownOn && alive(); }
+bool keysBlocked() { return blockOn() || GetTickCount64() < g_keysQuietUntil; }
 
 uint32_t __stdcall keyCount(void* self) {
     g_keyCalls++;
@@ -42,14 +48,15 @@ uint32_t __stdcall keyState(void* self, uint32_t n, void* out) {
     g_stateCalls++;
     if (keysBlocked()) return 0;
     uint32_t got = g_keyState(self, n, out);
-    if (!(g_maskUp || g_maskDown) || !out) return got;
+    bool up = maskUp(), down = maskDown();
+    if (!(up || down) || !out) return got;
     struct Key { uint32_t scan, point; uint8_t vk; bool dead; };   // Vodka's KeyState, 12 bytes
     auto* keys = static_cast<Key*>(out);
     uint32_t kept = 0;
     for (uint32_t i = 0; i < got && i < n; i++)
         {
         uint8_t vk = keys[i].vk;
-        if (!((g_maskDown && (vk == VK_DOWN || vk == 'S')) || (g_maskUp && (vk == VK_UP || vk == 'W')))) keys[kept++] = keys[i];
+        if (!((down && (vk == VK_DOWN || vk == 'S')) || (up && (vk == VK_UP || vk == 'W')))) keys[kept++] = keys[i];
     }
     return kept;
 }
@@ -63,16 +70,17 @@ bool __stdcall padState(void* self, PadState* out) {
     g_padCalls++;
     if (real) { g_padPressed++; g_lastButtons = real; }
     uint32_t held = g_held & real;   // a button let go is no longer hidden
-    if (g_block) held |= real;       // every button pressed while the panel is up stays hidden until it is let go
+    bool block = blockOn();
+    if (block) held |= real;       // every button pressed while the panel is up stays hidden until it is let go
     g_held = held;
-    if (g_block) *out = PadState{};
+    if (block) *out = PadState{};
     else {
         out->buttons = real & ~held;
-        if (g_maskDown) {
+        if (maskDown()) {
             out->buttons &= ~0x80u;    // Vodka's DOWN bit
             if (out->ly < 0) out->ly = 0;   // sticks are up-positive
         }
-        if (g_maskUp) {
+        if (maskUp()) {
             out->buttons &= ~0x40u;    // UP
             if (out->ly > 0) out->ly = 0;
         }
@@ -146,17 +154,19 @@ void onGameRead(void (*fn)()) { g_onRead = fn; }
 
 void press(unsigned buttons) { g_inject = buttons; }
 
-void maskMove(bool up, bool down) { g_maskUp = up; g_maskDown = down; }
+void maskMove(bool up, bool down) { g_maskUpOn = up; g_maskDownOn = down; }
+
+void heartbeat() { g_beat = GetTickCount64(); }
 
 void release() {
-    g_block = false;
-    g_maskUp = g_maskDown = false;
+    g_blockOn = false;
+    g_maskUpOn = g_maskDownOn = false;
     g_held = 0;
     g_keysQuietUntil = 0;
 }
 
 void set(bool on) {
-    if (g_block && !on) g_keysQuietUntil = GetTickCount64() + 300;
-    g_block = on;
+    if (g_blockOn && !on) g_keysQuietUntil = GetTickCount64() + 300;
+    g_blockOn = on;
 }
 }  // namespace vp::inputblock
