@@ -1,7 +1,7 @@
 @echo off
 rem Vice Patch - builds build\dist\VicePatch.dll with MSVC (Visual Studio or the Build Tools, with "Desktop development with C++").
 rem The DLL is the whole mod: put it in Vodka's mods folder.
-rem Sources: src\*.cpp, src\shared\*.cpp and src\features\<name>\*.cpp. Each folder is compiled on its own, so two
+rem Sources: src\*.cpp, src\shared\*.cpp, src\shared\update\*.cpp and src\features\<name>\*.cpp. Each folder is compiled on its own, so two
 rem features can have files with the same name.
 setlocal EnableExtensions
 cd /d "%~dp0"
@@ -32,13 +32,15 @@ call :compile src src
 if errorlevel 1 goto fail
 call :compile shared src\shared
 if errorlevel 1 goto fail
+call :compile shared-update src\shared\update
+if errorlevel 1 goto fail
 for /d %%D in (src\features\*) do (
   call :compile feature-%%~nxD "%%D"
   if errorlevel 1 goto fail
 )
 rem link does not expand wildcards in subfolders, so the object files go in a list.
 (for /r build\obj %%F in (*.obj) do echo "%%F") > build\objects.rsp
-link /nologo /DLL /MACHINE:X64 /Brepro /OUT:build\dist\VicePatch.dll @build\objects.rsp user32.lib gdi32.lib gdiplus.lib xinput.lib
+link /nologo /DLL /MACHINE:X64 /Brepro /OUT:build\dist\VicePatch.dll @build\objects.rsp user32.lib gdi32.lib gdiplus.lib xinput.lib winhttp.lib bcrypt.lib ole32.lib shell32.lib
 if errorlevel 1 goto fail
 echo.
 echo Built build\dist\VicePatch.dll

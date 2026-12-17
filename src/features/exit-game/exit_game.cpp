@@ -9,6 +9,7 @@
 #include "shared/log.h"
 #include "shared/pad.h"
 #include "shared/pausemenu.h"
+#include "shared/question.h"
 #include "strings.h"
 
 namespace vp::exit_game {
@@ -38,14 +39,14 @@ Keys readKeys() {
 }
 
 bool init() {
-    if (overlay::init()) return true;
+    if (overlay::init() && question::init()) return true;
     log("exit-game: the overlay windows could not be created");
     return false;
 }
 
 void reset() {
     overlay::listHide();
-    overlay::dialogHide();
+    question::close();
     inputblock::release();
     g_openedAt = 0;
     g_dialog = false;
@@ -87,7 +88,6 @@ void leave(bool toGame) {
 }
 
 void tick(const Context& c) {
-    inputblock::heartbeat();
     if (g_closeAt && c.now > g_closeAt) {
         log("exit-game: the game did not close, ending the process");
         ExitProcess(0);
@@ -155,22 +155,20 @@ void tick(const Context& c) {
     if (!g_dialog) {
         if (rowPressed || (g_focus >= 0 && ((k.south && !was.south) || (k.enter && !was.enter)))) {
             g_dialog = true;
+            question::open({text.title, text.body, text.yes, text.no});
             log("exit-game: pad check (PlayStation: %s):%s", pad::playStation() ? "yes" : "no", pad::describe().c_str());
-            inputblock::set(true);   // the game must not see the answer
         }
     } else if (!g_closeAt) {
         // The game sees none of this input meanwhile (shared/inputblock.cpp), so back does not close its pause menu.
-        int click = overlay::dialogClick();
-        bool yes = click == 1 || (k.south && !was.south) || (k.enter && !was.enter);
-        bool no = click == 2 || (k.east && !was.east) || (k.back && !was.back);
-        if (yes) {
+        question::Answer answer = question::poll(c.window, c.device);
+        if (answer == question::Answer::Yes) {
             log("exit-game: confirmed, closing the game window");
             PostMessageW(c.window, WM_CLOSE, 0, 0);
             g_closeAt = c.now + kForceMs;
-        } else if (no) {
+        } else if (answer == question::Answer::No) {
             g_dialog = false;
-            overlay::dialogHide();
-            if (g_focus < 0) inputblock::set(false);
+            question::close();
+            if (g_focus >= 0) inputblock::set(true);   // our row is still the selected one
         }
     }
     bool lit = g_focus >= 0 || g_dialog || hover;
@@ -182,7 +180,6 @@ void tick(const Context& c) {
     }
     overlay::listShow(c.window, text, lit);
     if (!g_shownLogged) { g_shownLogged = true; log("exit-game: the row is up %llu ms after the menu opened", shown); }
-    if (g_dialog) overlay::dialogShow(c.window, text, c.device);
 }
 }  // namespace
 

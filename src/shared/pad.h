@@ -5,7 +5,7 @@
 #include <string>
 
 namespace vp::pad {
-enum class Button { South = 0, East = 1, RightStick = 8 };   // SDL's numbers; South is Xbox A / PlayStation cross
+enum class Button { South = 0, East = 1, West = 2, RightStick = 8, LeftShoulder = 9, RightShoulder = 10 };   // SDL's numbers; South is Xbox A / PlayStation cross, the shoulders are LB/RB and L1/R1
 bool playStation();   // the pad Vodka opened is a PlayStation one (its buttons are marked with shapes, not letters)
 std::string describe();   // the devices the checks see, for the log
 bool connected();   // a pad is plugged in (XInput, or one Vodka opened through SDL)
