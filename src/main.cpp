@@ -6,6 +6,8 @@
 #include "features.h"
 #include "shared/feature.h"
 #include "shared/game.h"
+#include "shared/gamestart.h"
+#include "shared/inputblock.h"
 #include "shared/log.h"
 #include "shared/window.h"
 
@@ -43,12 +45,14 @@ DWORD WINAPI run(LPVOID) {
     bool attached = false;
     game::State last{};
     ULONGLONG nextAttach = 0;
+    bool secondBlock = false;   // the features that are not in the first block run from here on
     for (;;) {
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
 
         ULONGLONG now = GetTickCount64();
+        vp::inputblock::heartbeat();   // if this loop stalls, what is hidden from the game is given back
         if (!attached) {
             if (now < nextAttach) continue;
             nextAttach = now + 500;
@@ -70,10 +74,31 @@ DWORD WINAPI run(LPVOID) {
         bool focused = gw && !IsIconic(gw) && front && (front == gw || GetWindowThreadProcessId(front, nullptr) == GetCurrentThreadId());
         vp::updateInput();
         vp::Context c{s, game::pauseMenuOpen(s), gw, focused, vp::lastDevice(), locale, now};
+        bool was = vp::gamestart::started();
+        vp::gamestart::tick(c);
+        // From the moment the game has started, because the game's input table can only be found then, and the page of the first block
+        // and the Exit row both need input to be hidden from the game.
+        if (vp::gamestart::started()) vp::inputblock::install(true);
+        if (!was && vp::gamestart::started()) {
+            vp::log("startup: the game has started, the first block begins");
+            for (int i = 0; i < vp::kFeatureCount && i < 16; i++)
+                if (on[i] && vp::kFeatures[i].first && vp::kFeatures[i].start) vp::kFeatures[i].start();
+        }
+        if (vp::gamestart::started() && !secondBlock) {
+            bool busy = false;
+            for (int i = 0; i < vp::kFeatureCount && i < 16; i++) busy = busy || (on[i] && vp::kFeatures[i].first && vp::kFeatures[i].busy && vp::kFeatures[i].busy());
+            if (!busy) {
+                secondBlock = true;
+                vp::log("startup: the first block is done, the second begins");
+                for (int i = 0; i < vp::kFeatureCount && i < 16; i++)
+                    if (on[i] && !vp::kFeatures[i].first && vp::kFeatures[i].start) vp::kFeatures[i].start();
+            }
+        }
         for (int i = 0; i < vp::kFeatureCount && i < 16; i++) {
             ULONGLONG began = GetTickCount64();
-            if (on[i]) vp::kFeatures[i].tick(c);
-            if (ULONGLONG took = GetTickCount64() - began; took > 100) vp::log("%s: a tick took %llu ms", vp::kFeatures[i].name, took);
+            const vp::Feature& f = vp::kFeatures[i];
+            if (on[i] && (f.first ? vp::gamestart::started() : secondBlock)) f.tick(c);
+            if (ULONGLONG took = GetTickCount64() - began; took > 100) vp::log("%s: a tick took %llu ms", f.name, took);
         }
     }
 }

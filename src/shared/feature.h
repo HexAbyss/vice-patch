@@ -20,5 +20,10 @@ struct Feature {
     const char* name;
     bool (*init)();                 // once, before the first tick; false switches the feature off
     void (*tick)(const Context&);   // about 30 times a second, once the game is found
+    void (*start)() = nullptr;      // once, when its block begins (see `first`); optional
+    bool (*busy)() = nullptr;       // for a feature of the first block: true while the second block has to wait for it; optional
+    bool first = false;             // the game's startup has two blocks. The first block begins when the game has started and holds the
+                                    // rest back; the second begins when the first is no longer busy. The updater's page is in the first,
+                                    // because the game's second loading screen covers anything of ours that is still up.
 };
 }  // namespace vp

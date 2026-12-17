@@ -2,7 +2,7 @@
 
 Fixes and small additions for GTA VI on [Vodka](https://github.com/skuza-oss/vodka), in one DLL. Think of it as an unofficial patch: each fix lives in its own folder and can be read on its own.
 
-![The pause menu with the Exit game row selected](docs/images/exit-row.png)
+![Vice Patch: fixes for GTA VI on Vodka, in one file](art/vice-patch-banner.png)
 
 ## Install
 
@@ -12,11 +12,14 @@ Fixes and small additions for GTA VI on [Vodka](https://github.com/skuza-oss/vod
 
 No installer, no command prompt, no extra folder. To remove it, delete `VicePatch.dll`.
 
+Later versions can update themselves: the DLL checks for a new release when the game starts and, once the game has loaded, shows a full-screen page that asks before installing anything. To turn that off, put an empty file called `hexabyss-update.off` in the `mods` folder. [docs/UPDATING.md](docs/UPDATING.md) has the details.
+
 ## What it does
 
 - **Exit game:** an "Exit game" row at the end of the pause menu, in the game's language, with a confirmation question.
 - **Skip start:** passes the dark title screen by itself.
 - **Pad cursor:** hides the mouse pointer while a pad is in use.
+- **Updates:** a full-screen page tells you in the game when a new version is out and installs it if you say yes. It has its own language switch.
 
 [docs/FEATURES.md](docs/FEATURES.md) describes each one, with screenshots.
 
