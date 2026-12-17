@@ -1,0 +1,162 @@
+#include "shared/inputblock.h"
+#include <windows.h>
+#include <atomic>
+#include <cstdint>
+#include <vector>
+#include "shared/log.h"
+
+namespace {
+// Vodka's GameInput reading (the object the game gets a pad's or the keyboard's state from) has one table of 25 entries,
+// in the order of Microsoft's public header. The ones used here are:
+constexpr int kKeyCount = 14, kKeyState = 15, kGamepadState = 22;
+struct PadState { uint32_t buttons; float lt, rt, lx, ly, rx, ry; };
+
+using KeyCountFn = uint32_t(__stdcall*)(void*);
+using KeyStateFn = uint32_t(__stdcall*)(void*, uint32_t, void*);
+using PadFn = bool(__stdcall*)(void*, PadState*);
+
+KeyCountFn g_keyCount;
+KeyStateFn g_keyState;
+PadFn g_pad;
+bool g_installed;
+int g_tries;
+ULONGLONG g_nextTry;
+std::atomic<bool> g_block, g_maskUp, g_maskDown;
+std::atomic<ULONGLONG> g_keysQuietUntil;   // the keyboard stays blocked a moment after the panel closes
+std::atomic<uint32_t> g_inject;            // pad buttons added to what the game reads
+std::atomic<uint32_t> g_held;              // pad buttons pressed while blocked, hidden until they are let go
+
+void (*g_onRead)();
+std::atomic<uint32_t> g_padCalls, g_padPressed, g_keyCalls, g_keysSeen, g_stateCalls;
+std::atomic<uint32_t> g_lastButtons;
+
+bool keysBlocked() { return g_block || GetTickCount64() < g_keysQuietUntil; }
+
+uint32_t __stdcall keyCount(void* self) {
+    g_keyCalls++;
+    if (!keysBlocked()) return g_keyCount(self);
+    g_keysSeen += g_keyCount(self);
+    return 0;
+}
+uint32_t __stdcall keyState(void* self, uint32_t n, void* out) {
+    g_stateCalls++;
+    if (keysBlocked()) return 0;
+    uint32_t got = g_keyState(self, n, out);
+    if (!(g_maskUp || g_maskDown) || !out) return got;
+    struct Key { uint32_t scan, point; uint8_t vk; bool dead; };   // Vodka's KeyState, 12 bytes
+    auto* keys = static_cast<Key*>(out);
+    uint32_t kept = 0;
+    for (uint32_t i = 0; i < got && i < n; i++)
+        {
+        uint8_t vk = keys[i].vk;
+        if (!((g_maskDown && (vk == VK_DOWN || vk == 'S')) || (g_maskUp && (vk == VK_UP || vk == 'W')))) keys[kept++] = keys[i];
+    }
+    return kept;
+}
+
+bool __stdcall padState(void* self, PadState* out) {
+    bool ok = g_pad(self, out);
+    if (void (*fn)() = g_onRead) fn();
+    if (!ok || !out) return ok;
+    out->buttons |= g_inject;
+    uint32_t real = out->buttons;
+    g_padCalls++;
+    if (real) { g_padPressed++; g_lastButtons = real; }
+    uint32_t held = g_held & real;   // a button let go is no longer hidden
+    if (g_block) held |= real;       // every button pressed while the panel is up stays hidden until it is let go
+    g_held = held;
+    if (g_block) *out = PadState{};
+    else {
+        out->buttons = real & ~held;
+        if (g_maskDown) {
+            out->buttons &= ~0x80u;    // Vodka's DOWN bit
+            if (out->ly < 0) out->ly = 0;   // sticks are up-positive
+        }
+        if (g_maskUp) {
+            out->buttons &= ~0x40u;    // UP
+            if (out->ly > 0) out->ly = 0;
+        }
+    }
+    return ok;
+}
+
+struct Range { uintptr_t from, to; };
+
+// The reading table has a fixed shape: unused kinds all point at one function, in runs, around the three used entries.
+bool looksLikeReadingTable(const uintptr_t* p, const std::vector<Range>& code) {
+    auto inCode = [&](uintptr_t a) { for (const Range& r : code) if (a >= r.from && a < r.to) return true; return false; };
+    uintptr_t none = p[7];
+    if (!inCode(none)) return false;
+    for (int i = 7; i <= 13; i++) if (p[i] != none) return false;
+    for (int i = 16; i <= 21; i++) if (p[i] != none) return false;
+    if (p[23] != none || p[24] != none) return false;
+    for (int i : {0, 3, kKeyCount, kKeyState, kGamepadState}) if (p[i] == none || !inCode(p[i])) return false;
+    return p[kKeyCount] != p[kKeyState] && p[kKeyState] != p[kGamepadState];
+}
+
+uintptr_t* findReadingTable() {
+    auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    auto sec = IMAGE_FIRST_SECTION(nt);
+    std::vector<Range> code, data;
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++) {
+        Range r{base + sec[i].VirtualAddress, base + sec[i].VirtualAddress + sec[i].Misc.VirtualSize};
+        if (sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) code.push_back(r);
+        else if (sec[i].Characteristics & IMAGE_SCN_MEM_READ) data.push_back(r);
+    }
+    std::vector<uintptr_t*> found;
+    for (const Range& r : data)
+        for (uintptr_t a = (r.from + 7) & ~uintptr_t(7); a + 25 * 8 <= r.to; a += 8)
+            if (looksLikeReadingTable(reinterpret_cast<const uintptr_t*>(a), code)) found.push_back(reinterpret_cast<uintptr_t*>(a));
+    vp::log("inputblock: %zu candidate reading tables in the host image", found.size());
+    return found.size() == 1 ? found[0] : nullptr;
+}
+
+bool swap(uintptr_t* slot, void* mine, void** original) {
+    DWORD old;
+    if (!VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &old)) return false;
+    *original = reinterpret_cast<void*>(*slot);
+    *slot = reinterpret_cast<uintptr_t>(mine);
+    VirtualProtect(slot, sizeof *slot, old, &old);
+    return true;
+}
+}  // namespace
+
+namespace vp::inputblock {
+void install() {
+    if (g_installed || g_tries >= 3 || GetTickCount64() < g_nextTry) return;
+    g_nextTry = GetTickCount64() + 2000;
+    g_tries++;
+    uintptr_t* t = findReadingTable();
+    if (!t) { log("inputblock: not installed (attempt %d): the game's buttons will still reach it behind our panels", g_tries); return; }
+    bool ok = swap(&t[kKeyCount], reinterpret_cast<void*>(&keyCount), reinterpret_cast<void**>(&g_keyCount)) &&
+              swap(&t[kKeyState], reinterpret_cast<void*>(&keyState), reinterpret_cast<void**>(&g_keyState)) &&
+              swap(&t[kGamepadState], reinterpret_cast<void*>(&padState), reinterpret_cast<void**>(&g_pad));
+    g_installed = ok;
+    log("inputblock: %s", ok ? "installed" : "the table could not be written");
+}
+
+void report() {
+    log("inputblock: in the last second the game read the pad %u times (%u with a button down, last %08x) and the keyboard %u times (%u key reads, %u keys hidden)",
+        g_padCalls.exchange(0), g_padPressed.exchange(0), g_lastButtons.load(), g_keyCalls.exchange(0), g_stateCalls.exchange(0), g_keysSeen.exchange(0));
+}
+
+void onGameRead(void (*fn)()) { g_onRead = fn; }
+
+void press(unsigned buttons) { g_inject = buttons; }
+
+void maskMove(bool up, bool down) { g_maskUp = up; g_maskDown = down; }
+
+void release() {
+    g_block = false;
+    g_maskUp = g_maskDown = false;
+    g_held = 0;
+    g_keysQuietUntil = 0;
+}
+
+void set(bool on) {
+    if (g_block && !on) g_keysQuietUntil = GetTickCount64() + 300;
+    g_block = on;
+}
+}  // namespace vp::inputblock
