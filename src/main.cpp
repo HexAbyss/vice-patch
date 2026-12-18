@@ -4,6 +4,8 @@
 #include <cstring>
 #include <string>
 #include "features.h"
+#include "features/update/config.h"
+#include "shared/diagnostic.h"
 #include "shared/feature.h"
 #include "shared/game.h"
 #include "shared/gamestart.h"
@@ -35,7 +37,8 @@ DWORD WINAPI run(LPVOID) {
     vp::openLog(dir.c_str());
 
     std::wstring locale = gameLocale();
-    vp::log("Vice Patch started, language %ls", locale.c_str());
+    vp::log("Vice Patch %s started, language %ls", vp::update_feature::kVersion, locale.c_str());
+    vp::diagnostic::startup();
     bool on[16] = {};
     for (int i = 0; i < vp::kFeatureCount && i < 16; i++) {
         on[i] = vp::kFeatures[i].init();
@@ -44,7 +47,8 @@ DWORD WINAPI run(LPVOID) {
 
     bool attached = false;
     game::State last{};
-    ULONGLONG nextAttach = 0;
+    ULONGLONG nextAttach = 0, waitingSince = GetTickCount64();
+    bool reportedWaiting = false;
     bool secondBlock = false;   // the features that are not in the first block run from here on
     for (;;) {
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
@@ -56,8 +60,12 @@ DWORD WINAPI run(LPVOID) {
         if (!attached) {
             if (now < nextAttach) continue;
             nextAttach = now + 500;
-            if (!(attached = game::attach())) continue;
+            if (!(attached = game::attach())) {
+                if (!reportedWaiting && now - waitingSince > 30000) { reportedWaiting = true; vp::diagnostic::stillWaiting(); }
+                continue;
+            }
             vp::log("game image found");
+            vp::diagnostic::gameFound();
         }
         game::State s;
         memset(&s, 0, sizeof s);   // padding included, so the comparison below sees only real changes
