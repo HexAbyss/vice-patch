@@ -5,6 +5,8 @@ Everything Vice Patch does, one section per feature. Each feature also has a REA
 | Feature | What it does |
 |---|---|
 | [Exit game](#exit-game) | an "Exit game" row at the end of the pause menu |
+| [Mods page](#mods-page) | a "Mods" row above Exit and a page with each mod's settings |
+| [Screen filters](#screen-filters) | takes the game's vignette, colour tint, grain, lens effects and heat haze off |
 | [Skip start](#skip-start) | passes the dark title screen by itself |
 | [Pad cursor](#pad-cursor) | hides the mouse pointer while a pad is in use |
 
@@ -45,3 +47,19 @@ The pointer is gone on the splash screen and on the map:
 ![The map without the pointer](images/no-pointer-map.png)
 
 Details: [src/features/pad-cursor/README.md](../src/features/pad-cursor/README.md).
+
+## Mods page
+
+A "Mods" row sits above "Exit game" at the end of the pause menu. Confirming it (or clicking it) opens a page made like the game's Settings page: the mods are the tabs on top, the selected mod's settings are the rows on the left, and a note on the selected row is on the right.
+
+- Up and down move between rows, left and right change a value (held, they repeat), the shoulder buttons or Q and E change mod, the X button or key puts the row back to its default, and Back closes the page.
+- Everything is also clickable. The page has sliders, switches, choices and radios, in the game's style.
+- The page is in the game's language and covers the pause menu while it is open; the game gets no input meanwhile.
+
+Details: [src/features/mods-menu/README.md](../src/features/mods-menu/README.md).
+
+## Screen filters
+
+The game puts a dark vignette on the edges and top of the screen, a warm yellow-green tint over the picture, and, in some effects, film grain, lens fringes and distortion, and heat haze over hot ground. Each one has a slider on the Vice Patch tab of the Mods page: 0 takes it off, 10 keeps the game's own (the default). The choice is remembered.
+
+Details: [src/features/filters/README.md](../src/features/filters/README.md).

@@ -17,11 +17,43 @@ Later versions can update themselves: the DLL checks for a new release when the 
 ## What it does
 
 - **Exit game:** an "Exit game" row at the end of the pause menu, in the game's language, with a confirmation question.
+- **Mods page:** a "Mods" row above "Exit game" opens a page like the game's own Settings page, with a tab for each mod. Vice Patch's tab takes the game's screen filters off.
+- **Screen filters:** the dark vignette, the yellow-green tint, film grain, lens effects and heat haze, each turned down or off from the Mods page.
 - **Skip start:** passes the dark title screen by itself.
-- **Pad cursor:** hides the mouse pointer while a pad is in use.
+- **Pad cursor:** when you play with a controller (a pad), the mouse pointer no longer shows up in the game. It comes back at the first keyboard or mouse input.
 - **Updates:** a full-screen page tells you in the game when a new version is out and installs it if you say yes. It has its own language switch.
 
 [docs/FEATURES.md](docs/FEATURES.md) describes each one, with screenshots.
+
+## Gallery
+
+### Exit game
+
+| The row at the end of the pause menu | The confirmation question |
+| --- | --- |
+| ![The pause menu with an Exit game row](art/gallery/01-exit-row.jpg) | ![The question asked before the game closes](art/gallery/02-exit-question.jpg) |
+
+### Skip start
+
+![The title screen the game passes by itself](art/gallery/03-title-screen.jpg)
+
+### Pad cursor
+
+When you play with a controller, the mouse pointer stays on screen, over the map and the menus. This feature hides it at the first controller input and shows it again at the first keyboard or mouse input.
+
+| On the map | On the splash screen |
+| --- | --- |
+| ![The map with the pointer hidden while a pad is in use](art/gallery/04-no-pointer-map.jpg) | ![The splash screen with the pointer hidden](art/gallery/05-no-pointer-splash.jpg) |
+
+### Mods page and screen filters
+
+| The Mods row above Exit game | The settings of Vice Patch's tab |
+| --- | --- |
+| ![The pause menu with a Mods row above Exit game](art/gallery/06-mods-row.jpg) | ![The Mods page with the screen filters](art/gallery/07-mods-screen-filters.jpg) |
+
+The same spot with the game's screen filters on the left and taken off by Vice Patch on the right:
+
+![The game with its screen filters next to the same scene with them removed](art/gallery/08-screen-filters.png)
 
 ## Logs
 
