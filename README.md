@@ -29,7 +29,7 @@ The DLL writes `VicePatch.log` next to itself, and keeps the one from the run be
 
 ## Notes
 
-- Tested on Vodka only, on the game build Vodka targets. On another build the DLL finds nothing it recognises and does nothing.
+- Tested on Vodka only, on one game build: the executable is 120181760 bytes and its SHA-256 is `E95020B2FA4A721DB3DF59FDECF75621730AC559D8835252F6C3B658D5A08993`. On another build the DLL recognises nothing and does nothing, because the addresses it uses would be wrong, and the log ends with `no game image found yet`. If you see that, open an issue with the size and hash of your executable (in PowerShell: `cd` to the game's folder, then `Get-FileHash` on the executable) and say where you got the game.
 - The game's language is read from its own pause-menu text. Portuguese (Brazil) and English are checked against the game; the other translations of the row are this project's and may not match the game's wording. Without a match the system language is used.
 - The memory addresses it reads come from [Vodka](https://github.com/skuza-oss/vodka) (GPL-3.0).
 
