@@ -48,10 +48,11 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 | `gamelang.cpp` | the language set in the game, read from its pause-menu text |
 | `lastinput.cpp` | Vodka's byte that says which kind of device was used last, for the button prompts |
 | `gamestart.cpp` | when the game has started (its title screen shows for the first time), which begins the startup blocks, and whether the title screen is up |
-| `settings.cpp` | what the player chose, in `hexabyss-update.ini` in the mods folder: the language and the star offer |
+| `settings.cpp` | what the player chose, in `hexabyss-update.ini` in the mods folder: the language, the star offer and each mod's own numbers |
 | `ui.cpp` | the game's heading font, the bottom bar's prompts and the keys and buttons that answer them |
 | `question.cpp` | the question panel in the game's style, with its answers, used by Exit game and the updater |
 | `layered.h` | placing a transparent window over the game's 1080p layout, and drawing into it |
+| `palms.cpp`, `palms_data.cpp` | the palm silhouettes of the full-screen pages, from two masks |
 | `update/` | finding a newer release, verifying and replacing files, and how mods in one process share the check (see [UPDATING.md](UPDATING.md)) |
 | `hook.cpp`, `log.cpp` | hooks and the log |
 

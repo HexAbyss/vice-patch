@@ -2,7 +2,7 @@
 #pragma once
 #include <cstddef>
 
-namespace vp::update_feature {
+namespace vp::palms {
 struct PalmPng { const unsigned char* data; size_t size; };
 extern const PalmPng kPalms[2];
 }

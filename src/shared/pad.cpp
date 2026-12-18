@@ -151,6 +151,28 @@ bool down(Button b) {
     return pressed;
 }
 
+int sideways() {
+    int dir = 0;
+    auto add = [&](bool left, bool right) { if (left) dir = -1; else if (right && !dir) dir = 1; };
+    for (DWORD i = 0; i < 4; i++) {
+        XINPUT_STATE st;
+        if (XInputGetState(i, &st) != ERROR_SUCCESS) continue;
+        add((st.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) || st.Gamepad.sThumbLX < -16000,
+            (st.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) || st.Gamepad.sThumbLX > 16000);
+    }
+    const Sdl& s = sdl();
+    if (!s.ok()) return dir;
+    int n = 0;
+    int* ids = s.gamepads(&n);
+    for (int i = 0; ids && i < n; i++) {
+        void* gp = s.fromId(ids[i]);
+        if (!gp) continue;
+        add(s.button(gp, 13) || s.axis(gp, 0) < -16000, s.button(gp, 14) || s.axis(gp, 0) > 16000);   // SDL: D-pad left 13, right 14
+    }
+    if (ids) s.release(ids);
+    return dir;
+}
+
 int direction() {
     int dir = 0;
     auto add = [&](bool up, bool downPressed) { if (up) dir = -1; else if (downPressed && !dir) dir = 1; };

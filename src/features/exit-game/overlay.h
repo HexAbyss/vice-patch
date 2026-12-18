@@ -7,8 +7,8 @@
 namespace vp::exit_game::overlay {
 bool init();   // creates the windows on the calling thread
 
-// Our row under the game's last one, drawn selected (the game's white bar) or plain.
-void listShow(HWND game, const strings::Text& text, bool selected);
+// Our two rows under the game's last one, Mods and then Exit; `lit` is the one drawn selected (the game's white bar), -1 for none.
+void listShow(HWND game, const strings::Text& text, int lit);
 void listHide();
-bool rowContains(HWND game, POINT screen);   // the point is over our row (the list takes no input itself)
+int rowAt(HWND game, POINT screen);   // 0 when the point is over the Mods row, 1 over the Exit row, else -1 (the list takes no input itself)
 }
