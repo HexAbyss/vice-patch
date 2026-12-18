@@ -14,7 +14,7 @@ namespace strings = vp::exit_game::strings;
 namespace {
 // The pause menu's layout at 1080p: rows 64 px high and 72 px apart, the game's six and ours as the seventh.
 constexpr double kRowX = 32, kRowW = 480, kRowH = 64, kRowStep = 72, kFirstRowY = 216;
-constexpr int kRows = 7;
+constexpr int kRows = 8;   // the game's six, then Mods and Exit
 
 Win g_list;
 ULONG_PTR g_gdip;
@@ -34,8 +34,18 @@ void drawIcon(Graphics& g, double s, const Color& ink) {
     g.DrawLines(&pen, bracket, 4); g.DrawLines(&pen, shaft, 2); g.DrawLines(&pen, head, 3);
 }
 
+// The Mods icon: four small squares in a grid, in the same 28 px mark.
+void drawModsIcon(Graphics& g, double s, const Color& ink) {
+    Pen pen(ink, (REAL)(2.2 * s));
+    pen.SetLineJoin(LineJoinRound);
+    for (int i = 0; i < 4; i++) {
+        double x = 19 + 14 * (i % 2), y = 19 + 14 * (i / 2);
+        g.DrawRectangle(&pen, (REAL)(x * s), (REAL)(y * s), (REAL)(10 * s), (REAL)(10 * s));
+    }
+}
+
 // One row at (0, 0) of the graphics' own coordinates; the selected one is drawn as the game draws its selected row.
-void renderRow(Graphics& g, int w, int h, double s, const wchar_t* text, bool selected) {
+void renderRow(Graphics& g, int w, int h, double s, const wchar_t* text, bool selected, bool mods) {
     Color ink = selected ? Color(255, 28, 28, 38) : Color(255, 255, 255, 255);
     if (selected) {   // white fading to grey
         LinearGradientBrush grad(Point(0, 0), Point(w, 0), Color(255, 255, 255, 255), Color(255, 110, 110, 122));
@@ -44,7 +54,7 @@ void renderRow(Graphics& g, int w, int h, double s, const wchar_t* text, bool se
         grad.SetInterpolationColors(mid, pos, 3);
         g.FillRectangle(&grad, 0, 0, w, h);
     }
-    drawIcon(g, s, ink);
+    if (mods) drawModsIcon(g, s, ink); else drawIcon(g, s, ink);
     FontFamily fam(L"Segoe UI");
     Font font(&fam, (REAL)(25 * s), FontStyleRegular, UnitPixel);
     StringFormat fmt;
@@ -70,14 +80,14 @@ bool init() {
     return g_list.hwnd != nullptr;   // it shows in screenshots: the row sits below the game's own, where the selection probe does not look
 }
 
-// Our row, in the seventh place under the game's six. It has no background of its own: unselected it is just the icon and the
-// text over the game's panel, selected it is the game's white bar.
-void listShow(HWND game, const strings::Text& t, bool selected) {
+// Our rows, in the seventh and eighth places under the game's six. They have no background of their own: unselected each is just the
+// icon and the text over the game's panel, selected it is the game's white bar.
+void listShow(HWND game, const strings::Text& t, int lit) {
     int x, y, w, h;
     double s;
-    if (!layered::place(game, kRowX, kFirstRowY + kRowStep * (kRows - 1), kRowW, kRowH, false, x, y, w, h, s) || w < 50 || h < 20) return;
+    if (!layered::place(game, kRowX, kFirstRowY + kRowStep * (kRows - 2), kRowW, kRowStep + kRowH, false, x, y, w, h, s) || w < 50 || h < 20) return;
     wchar_t buf[96];
-    swprintf(buf, 96, L"%.3f|%d|%d|", s, selected, w);
+    swprintf(buf, 96, L"%.3f|%d|%d|", s, lit, w);
     std::wstring key = std::wstring(buf) + t.row;
     if (!g_list.shown || g_list.x != x || g_list.y != y || g_list.w != w || g_list.h != h) {
         SetWindowPos(g_list.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -90,7 +100,10 @@ void listShow(HWND game, const strings::Text& t, bool selected) {
             Graphics g(&bmp);
             g.SetSmoothingMode(SmoothingModeAntiAlias);
             g.SetTextRenderingHint(TextRenderingHintAntiAlias);
-            renderRow(g, w, h, s, t.row, selected);
+            int rowH = (int)std::lround(kRowH * s);
+            renderRow(g, w, rowH, s, L"Mods", lit == 0, true);
+            g.TranslateTransform(0, (REAL)(kRowStep * s));
+            renderRow(g, w, rowH, s, t.row, lit == 1, false);
         }
         layered::blit(g_list, bmp);
         g_list.key = key;
@@ -103,10 +116,14 @@ void listHide() {
     g_list.shown = false;
 }
 
-bool rowContains(HWND game, POINT screen) {
-    int x, y, w, h;
-    double s;
-    return layered::place(game, kRowX, kFirstRowY + kRowStep * (kRows - 1), kRowW, kRowH, false, x, y, w, h, s) &&
-           screen.x >= x && screen.x < x + w && screen.y >= y && screen.y < y + h;
+int rowAt(HWND game, POINT screen) {
+    for (int i = 0; i < 2; i++) {
+        int x, y, w, h;
+        double s;
+        if (layered::place(game, kRowX, kFirstRowY + kRowStep * (kRows - 2 + i), kRowW, kRowH, false, x, y, w, h, s) &&
+            screen.x >= x && screen.x < x + w && screen.y >= y && screen.y < y + h)
+            return i;
+    }
+    return -1;
 }
 }  // namespace vp::exit_game::overlay

@@ -16,6 +16,15 @@ template <class T> bool peek(uintptr_t addr, T& out) {
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
+// Whether n bytes at addr are committed and readable. The scan below touches many images that are smaller than the offset it
+// reads, and a read that faults (even a caught one) shows up in Vodka's log as a first-chance exception.
+bool readable(uintptr_t addr, size_t n) {
+    MEMORY_BASIC_INFORMATION mbi;
+    if (!VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof mbi)) return false;
+    if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return addr + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+}
+
 bool plausible(uint64_t p) { return p >= 0x10000 && (p >> 47) == 0 && (p & 3) == 0; }
 
 // The HUD manager keeps its components in a table sorted by hash, 16 bytes an entry. A component shows when its
@@ -68,7 +77,8 @@ bool hudShows(uint32_t hash) {
 
 bool isGame(uintptr_t base) {
     uint16_t mz;
-    if (!peek(base, mz) || mz != 0x5A4D) return false;
+    if (!readable(base, 2) || !peek(base, mz) || mz != 0x5A4D) return false;
+    if (!readable(base + kLookPull, 8)) return false;
     for (int i = 0; i < 8; i++) {
         uint8_t b;
         if (!peek(base + kLookPull + i, b) || b != kPrologue[i]) return false;
@@ -94,7 +104,7 @@ bool attach() {
         if (isGame(at)) return g_base = at, vp::log("game image at %p", mbi.BaseAddress), true;
         if (!reported) {
             uint8_t b[8] = {};
-            for (int i = 0; i < 8; i++) peek(at + kLookPull + i, b[i]);
+            if (readable(at + kLookPull, 8)) for (int i = 0; i < 8; i++) peek(at + kLookPull + i, b[i]);
             vp::log("a PE image at %p (type %lx) is not the supported build: bytes at the check %02x %02x %02x %02x %02x %02x %02x %02x",
                     mbi.BaseAddress, mbi.Type, b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
         }

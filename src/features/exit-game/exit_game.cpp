@@ -2,12 +2,14 @@
 // (see README.md in this folder).
 #include "exit_game.h"
 #include <algorithm>
+#include "features/mods-menu/mods_menu.h"
 #include "overlay.h"
 #include "selection.h"
 #include "shared/gamelang.h"
 #include "shared/inputblock.h"
 #include "shared/log.h"
 #include "shared/pad.h"
+#include "shared/pausehook.h"
 #include "shared/pausemenu.h"
 #include "shared/question.h"
 #include "strings.h"
@@ -26,7 +28,8 @@ bool g_asked;   // the language was read for this opening of the menu
 bool g_explained;   // the log said why the list was not on screen, for this opening of the menu
 bool g_shownLogged;   // how long the row took to appear was logged for this opening of the menu
 bool g_dimmed;   // the game's selected row is drawn plain, because ours is the lit one
-int g_focus = -1;   // the game's row the selection came from when our row took it (first or last); -1 when our row is not selected
+int g_focus = -1;   // the game's row the selection came from when one of our rows took it (first or last); -1 when none of ours is selected
+int g_ours = -1;    // which of ours is selected: 0 Mods, 1 Exit
 struct Keys { bool south, east, enter, back, click; int dir; } g_prev;
 
 Keys readKeys() {
@@ -51,6 +54,7 @@ void reset() {
     g_openedAt = 0;
     g_dialog = false;
     g_focus = -1;
+    g_ours = -1;
     g_dimmed = false;   // the game's widgets are gone or about to be, so nothing is given back
     g_sel = -1;
     g_selSeen = 0;
@@ -72,14 +76,16 @@ void away() {
     overlay::listHide();
     inputblock::release();
     g_focus = -1;
+    g_ours = -1;
     g_sel = -1;
     g_selSeen = 0;
 }
 
-// Our row stops being the selected one. `toGame` lets the key that did it reach the game, which then moves its own
+// Our rows stop being the selected ones. `toGame` lets the key that did it reach the game, which then moves its own
 // selection (it is still on the row we took it from); otherwise the game already is where the key leads.
 void leave(bool toGame) {
     g_focus = -1;
+    g_ours = -1;
     // Going on to another row, the game moves its own selection: it keeps the row we came from plain and lights the next one,
     // so nothing is given back. Going back to the row we came from, the game's selection is already there and is lit again.
     if (toGame) g_dimmed = false; else undim();
@@ -92,6 +98,7 @@ void tick(const Context& c) {
         log("exit-game: the game did not close, ending the process");
         ExitProcess(0);
     }
+    pausehook::install();   // once the game is known, long before its pause menu is first built
     Keys k = readKeys();
     Keys was = g_prev;
     g_prev = k;
@@ -100,6 +107,7 @@ void tick(const Context& c) {
         return;
     }
     inputblock::install();
+    if (mods_menu::isOpen()) { overlay::listHide(); return; }   // the Mods page has the screen and the input; the keys are tracked above
     if (!g_openedAt) {
         g_openedAt = c.now;
     }
@@ -139,21 +147,31 @@ void tick(const Context& c) {
         inputblock::maskMove(sel == 0, sel == last);
         if ((sel == last && pressed && k.dir == 1) || (sel == 0 && pressed && k.dir == -1)) {
             g_focus = sel;
+            g_ours = sel == 0 ? 1 : 0;   // down past the last row lands on Mods, the first on top of Exit
             inputblock::set(true);
             inputblock::maskMove(false, false);
         }
     } else if (g_focus >= 0 && !g_dialog) {
         bool fromTop = g_focus == 0;
-        if (pressed && k.dir == -1) leave(fromTop);        // up goes to the last entry: the game wraps from the first
-        else if (pressed && k.dir == 1) leave(!fromTop);   // down goes to the first entry: the game wraps from the last
+        // Up from Mods goes to the game's last entry (the game wraps from its first); down from Exit goes to its first (the game wraps from
+        // its last). Between our two rows the selection only moves here.
+        if (pressed && k.dir == -1) { if (g_ours > 0) g_ours--; else leave(fromTop); }
+        else if (pressed && k.dir == 1) { if (g_ours < 1) g_ours++; else leave(!fromTop); }
         else if ((k.east && !was.east) || (k.back && !was.back)) { undim(); leave(true); }   // back closes the game's pause menu as usual
     }
     // The mouse is polled, because the list takes no clicks of its own: our row lights up under the pointer.
     POINT cursor;
-    bool hover = c.device == Device::KeyboardMouse && GetCursorPos(&cursor) && overlay::rowContains(c.window, cursor);
+    int hovered = c.device == Device::KeyboardMouse && GetCursorPos(&cursor) ? overlay::rowAt(c.window, cursor) : -1;
+    bool hover = hovered >= 0;
     bool rowPressed = hover && k.click && !was.click;
     if (!g_dialog) {
-        if (rowPressed || (g_focus >= 0 && ((k.south && !was.south) || (k.enter && !was.enter)))) {
+        bool confirm = g_focus >= 0 && ((k.south && !was.south) || (k.enter && !was.enter));
+        int row = rowPressed ? hovered : confirm ? g_ours : -1;
+        if (row == 0) {
+            mods_menu::open();
+            return;
+        }
+        if (row == 1) {
             g_dialog = true;
             question::open({text.title, text.body, text.yes, text.no});
             log("exit-game: pad check (PlayStation: %s):%s", pad::playStation() ? "yes" : "no", pad::describe().c_str());
@@ -171,11 +189,11 @@ void tick(const Context& c) {
             if (g_focus >= 0) inputblock::set(true);   // our row is still the selected one
         }
     }
-    bool lit = g_focus >= 0 || g_dialog || hover;
-    if (lit && !g_dimmed) {
+    int lit = g_dialog ? 1 : g_focus >= 0 ? g_ours : hovered;   // which of ours is lit, -1 for none
+    if (lit >= 0 && !g_dimmed) {
         int row = g_focus >= 0 ? g_focus : g_sel;
         if (row >= 0 && pausemenu::deselect(row)) g_dimmed = true;
-    } else if (!lit) {
+    } else if (lit < 0) {
         undim();
     }
     overlay::listShow(c.window, text, lit);

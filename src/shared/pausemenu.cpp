@@ -14,6 +14,7 @@
 #include "game.h"
 #include "inputblock.h"
 #include "log.h"
+#include "pausehook.h"
 
 namespace vp::pausemenu {
 namespace {
@@ -85,8 +86,11 @@ uintptr_t viaPath() {
     return at && isPauseList(at) ? at : 0;
 }
 
-// The list when the main pause list is on screen, else 0: the address last seen if it still is one, else the path from the component.
+// The list when the main pause list is on screen, else 0: the one the game was seen building (shared/pausehook.cpp), else the address
+// last seen if it still is one, else the path from the component.
 uintptr_t resolve() {
+    uintptr_t built = pausehook::list();
+    if (built && built != g_addr && isPauseList(built, false)) g_addr = built;
     uintptr_t a = g_addr;
     if (a && isPauseList(a)) return a;
     a = viaPath();
@@ -232,7 +236,12 @@ void search() {
 }
 
 // The list object still stands (it may be hidden, as it is in a submenu); false once the game has freed it.
-bool alive() { uintptr_t a = g_addr; return a && isPauseList(a, false); }
+bool alive() {
+    uintptr_t built = pausehook::list();
+    if (built && built != g_addr && isPauseList(built, false)) g_addr = built;
+    uintptr_t a = g_addr;
+    return a && isPauseList(a, false);
+}
 
 bool listVisible() { return (g_base || setup()) && resolve(); }
 
