@@ -26,6 +26,8 @@ body:
       label: Which feature
       options:
         - Exit game (pause menu row)
+        - Mods page (pause menu row and settings page)
+        - Screen filters (vignette, tint, grain, lens, heat haze)
         - Skip start (title screen)
         - Pad cursor (pointer hidden with a pad)
         - Something else
@@ -36,6 +38,25 @@ body:
     attributes:
       label: Windows, GPU and input device
       placeholder: e.g. Windows 11, RTX 4070, DualSense through Steam Input
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods in the mods folder
+      description: Every other mod you run next to Vice Patch, by name. Write "none" if Vice Patch is the only one.
+      placeholder: e.g. EZ Kerosene, a texture pack
+    validations:
+      required: true
+  - type: dropdown
+    id: alone
+    attributes:
+      label: Does it happen with only Vice Patch?
+      description: Take every other mod out of the `mods` folder, leave only `VicePatch.dll`, and start the game once.
+      options:
+        - Yes, it still happens with only Vice Patch
+        - No, it works with only Vice Patch (so it may be a conflict)
+        - I have not tried yet
     validations:
       required: true
   - type: input
