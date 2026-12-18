@@ -1,8 +1,8 @@
 # exit-game
 
-Adds an "Exit game" row at the end of the pause menu and, before closing, a question in the style of the game's own save and load questions (a dark panel at the bottom of the screen with a heading, a pink rule, a line of text and the yes and no prompts). Everything is in the game's language.
+Adds two rows at the end of the pause menu, "Mods" and "Exit game" (in that order), and, before closing, a question in the style of the game's own save and load questions (a dark panel at the bottom of the screen with a heading, a pink rule, a line of text and the yes and no prompts). Everything is in the game's language.
 
-- Go down from the last entry (or up from the first) with the D-pad, the left stick or the arrow keys and the row is selected. Confirm, or click the row, to open the question.
+- Go down from the last entry (or up from the first) with the D-pad, the left stick or the arrow keys and our rows are reached: Mods first, then Exit game, and the selection wraps from Exit game to the game's first entry. Confirm, or click, on Exit game to open the question; on Mods it opens the Mods page (`features/mods-menu`), which has the screen and the input until it is closed.
 - The row is drawn by a transparent window over the game. When it is selected, the game's own row is drawn as unselected: the patch gives its widgets the style keys of a neighbouring row and calls the game's refresh function (`shared/pausemenu.cpp`). Going back restores the keys. So only one row looks selected at a time.
 - Yes: pad cross / Xbox A, Enter, or a click on the prompt. It posts `WM_CLOSE` to the game window, and if the process is still alive 10 seconds later it ends it.
 - No: pad circle / Xbox B, Esc or Backspace, or a click on the prompt.
