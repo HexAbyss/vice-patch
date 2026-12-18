@@ -9,6 +9,7 @@
 #include "shared/inputblock.h"
 #include "shared/log.h"
 #include "shared/pad.h"
+#include "shared/pausehook.h"
 #include "shared/pausemenu.h"
 #include "shared/question.h"
 #include "strings.h"
@@ -97,6 +98,7 @@ void tick(const Context& c) {
         log("exit-game: the game did not close, ending the process");
         ExitProcess(0);
     }
+    pausehook::install();   // once the game is known, long before its pause menu is first built
     Keys k = readKeys();
     Keys was = g_prev;
     g_prev = k;
