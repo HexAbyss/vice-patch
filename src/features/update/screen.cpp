@@ -4,7 +4,7 @@
 using std::max;   // GDI+'s headers want these two names, and NOMINMAX keeps the macros away
 using std::min;
 #include "screen.h"
-#include "palms_data.h"
+#include "shared/palms.h"
 #include "shared/layered.h"
 #include "shared/log.h"
 #include "shared/pad.h"
@@ -45,41 +45,6 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
-// The palm masks, decoded once from the PNGs in palms_data.cpp.
-Bitmap* palmImage(int which) {
-    static Bitmap* img[2];
-    static IStream* stream[2];
-    if (!img[which]) {
-        const vp::update_feature::PalmPng& png = vp::update_feature::kPalms[which];
-        HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, png.size);
-        if (!mem) return nullptr;
-        memcpy(GlobalLock(mem), png.data, png.size);
-        GlobalUnlock(mem);
-        if (FAILED(CreateStreamOnHGlobal(mem, TRUE, &stream[which]))) { GlobalFree(mem); return nullptr; }
-        img[which] = Bitmap::FromStream(stream[which]);   // the stream has to outlive the bitmap
-        if (img[which] && img[which]->GetLastStatus() != Ok) { delete img[which]; img[which] = nullptr; }
-    }
-    return img[which];
-}
-
-// One palm, `height` tall in the 1080p units with its trunk's foot on the bottom edge, in one flat colour. `x` is the left edge.
-void palm(Graphics& g, double s, int which, double x, double height, bool flip, Color tone) {
-    Bitmap* img = palmImage(which);
-    if (!img) return;
-    double w = height * img->GetWidth() / img->GetHeight();
-    PointF corners[3] = {PointF((REAL)((flip ? x + w : x) * s), (REAL)((1080 + 6 - height) * s)), PointF((REAL)((flip ? x : x + w) * s), (REAL)((1080 + 6 - height) * s)),
-                         PointF((REAL)((flip ? x + w : x) * s), (REAL)((1080 + 6) * s))};
-    float a = tone.GetA() / 255.0f;   // the mask's grey becomes the alpha, the colour is the tone
-    ColorMatrix m = {0, 0, 0, a, 0,
-                     0, 0, 0, 0, 0,
-                     0, 0, 0, 0, 0,
-                     0, 0, 0, 0, 0,
-                     tone.GetR() / 255.0f, tone.GetG() / 255.0f, tone.GetB() / 255.0f, 0, 1};
-    ImageAttributes attr;
-    attr.SetColorMatrix(&m);
-    g.DrawImage(img, corners, 3, 0, 0, (REAL)img->GetWidth(), (REAL)img->GetHeight(), UnitPixel, &attr);
-}
-
 void roundRect(GraphicsPath& p, double x, double y, double w, double h, double r) {
     REAL d = (REAL)(r * 2);
     p.AddArc((REAL)x, (REAL)y, d, d, 180, 90);
@@ -109,12 +74,12 @@ void backdrop(Graphics& g, int w, int h, double s) {
 
     double rw = w / s;   // the width in the 1080p units
     Color farTone(120, 150, 80, 160), midTone(185, 112, 52, 128), nearTone(235, 78, 30, 100);
-    palm(g, s, 0, rw * 0.17, 470, true, farTone);
-    palm(g, s, 1, rw - rw * 0.25, 430, false, farTone);
-    palm(g, s, 1, -40, 760, true, midTone);
-    palm(g, s, 0, rw - 330, 900, true, midTone);
-    palm(g, s, 0, -70, 1010, false, nearTone);
-    palm(g, s, 1, rw - 250, 1040, false, nearTone);
+    vp::palms::draw(g, s, 0, rw * 0.17, 470, true, farTone);
+    vp::palms::draw(g, s, 1, rw - rw * 0.25, 430, false, farTone);
+    vp::palms::draw(g, s, 1, -40, 760, true, midTone);
+    vp::palms::draw(g, s, 0, rw - 330, 900, true, midTone);
+    vp::palms::draw(g, s, 0, -70, 1010, false, nearTone);
+    vp::palms::draw(g, s, 1, rw - 250, 1040, false, nearTone);
 }
 
 // The sky is the same every time, so it is drawn once per window size and only copied afterwards: drawing it takes a few hundred
