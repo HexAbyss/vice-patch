@@ -10,6 +10,7 @@ bool playStation();   // the pad Vodka opened is a PlayStation one (its buttons 
 std::string describe();   // the devices the checks see, for the log
 bool connected();   // a pad is plugged in (XInput, or one Vodka opened through SDL)
 bool down(Button b);
+int sideways();    // -1 left, +1 right, 0 neither: the D-pad or the left stick
 int direction();   // -1 up, +1 down, 0 neither: the D-pad or the left stick
 uint64_t signature();   // changes when any button or stick moves (a stick's drift is ignored)
 }
