@@ -26,6 +26,17 @@ void setLanguage(const std::string& locale) {
     std::wstring w(locale.begin(), locale.end());
     WritePrivateProfileStringW(L"HexAbyss", L"language", w.empty() ? nullptr : w.c_str(), file().c_str());
 }
+int getInt(const wchar_t* section, const wchar_t* key, int fallback, int low, int high) {
+    int v = (int)GetPrivateProfileIntW(section, key, fallback, file().c_str());
+    return v < low || v > high ? fallback : v;   // the file is the player's to edit: anything odd counts as not set
+}
+
+void setInt(const wchar_t* section, const wchar_t* key, int value) {
+    wchar_t text[16];
+    swprintf(text, 16, L"%d", value);
+    WritePrivateProfileStringW(section, key, text, file().c_str());
+}
+
 bool starAsked(const char* mod) {
     std::wstring section(mod, mod + strlen(mod));
     return GetPrivateProfileIntW(section.c_str(), L"star", 0, file().c_str()) == 1;
