@@ -25,6 +25,8 @@ Later versions can update themselves: the DLL checks for a new release when the 
 
 [docs/FEATURES.md](docs/FEATURES.md) describes each one, with screenshots.
 
+Vice Patch runs on Vodka, whether the game is started from Vodka's own launcher or from the Americas Launcher (which starts the game through Vodka), and works with Xbox and PlayStation (DualSense) controllers as well as the keyboard and mouse. A PlayStation controller does not need Steam to move through the Mods and Exit rows: Vice Patch reads it from what the game itself reads.
+
 ## Gallery
 
 ### Exit game
