@@ -12,6 +12,7 @@ struct State {
 uintptr_t base();           // the game image, 0 until attach() works
 bool attach();               // finds the game image and checks it is the supported build; call until true
 bool read(State& s);
+bool copy(void* dst, uintptr_t src, size_t n);   // reads game memory; false if any of it is not readable, and no exception is raised
 uintptr_t hudComponent(uint32_t hash);   // the HUD component object with that joaat hash, 0 when there is none
 bool pauseMenuOpen(const State& s);
 }

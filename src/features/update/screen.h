@@ -3,6 +3,7 @@
 // window that never takes focus; the feature that owns it keeps the game's input hidden (see update_feature.cpp).
 #pragma once
 #include <windows.h>
+#include <memory>
 #include <string>
 #include <vector>
 #include "shared/input.h"
@@ -14,7 +15,13 @@ struct View {
     std::wstring prefix, title;                      // the small tag ("Mods") and the large title above the list
     std::vector<Row> rows;
     int selected = 0;
-    std::wstring detailTitle, detailNotes, message;
+    std::wstring detailTitle, message;
+    // The release notes, a line each; kind 0 is plain text and 1 to 4 the sections New, Better, Fix and Thanks, written under the titles in
+    // `sections`. `scroll` is how far the notes are scrolled, in 1080p units (the page holds it back to what the notes allow).
+    struct Note { int kind; std::wstring text; };
+    std::vector<Note> notes;
+    std::wstring sections[4];
+    double scroll = 0;
     std::vector<std::wstring> languages;             // the names of the languages that can be picked, shown as tabs at the bottom left
     int languageSelected = 0;
     std::vector<Row> facts;                          // label and value pairs under the entry's name (name = label, right = value)
@@ -29,4 +36,6 @@ void show(HWND game, const View& view, Device device);   // draws it, again only
 void hide();
 // What was clicked since the last call: 0 nothing, 1 the yes prompt, 2 the no prompt, 3 and 4 the previous and next language, 100 + n the n-th language tab, 5 the extra prompt, 10 + n the n-th row.
 int click();
+double notesMax();                                   // how far the notes can scroll (0 when they fit), as of the last drawing
+int wheel();                                         // the mouse wheel's notches since the last call, up positive
 }

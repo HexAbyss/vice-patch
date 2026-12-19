@@ -89,6 +89,29 @@ bool isGame(uintptr_t base) {
 
 namespace game {
 uintptr_t base() { return g_base; }
+
+// The memory scans probe tens of thousands of addresses that are not mapped. A caught fault still counts as a first-chance
+// exception (Vodka logs each one and the game slows to a crawl), so the region is checked first; each thread remembers the last.
+bool copy(void* dst, uintptr_t src, size_t n) {
+    thread_local uintptr_t lo, hi;
+    for (size_t done = 0; done < n;) {
+        uintptr_t at = src + done;
+        if (at < lo || at >= hi) {
+            MEMORY_BASIC_INFORMATION mbi;
+            lo = hi = 0;
+            if (!VirtualQuery(reinterpret_cast<void*>(at), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+                (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+                return false;
+            lo = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+            hi = lo + mbi.RegionSize;
+        }
+        size_t part = n - done < hi - at ? n - done : hi - at;
+        __try { memcpy(static_cast<char*>(dst) + done, reinterpret_cast<const void*>(at), part); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { lo = hi = 0; return false; }
+        done += part;
+    }
+    return true;
+}
 uintptr_t hudComponent(uint32_t hash) { return g_base ? findComponent(hash) : 0; }
 // Finds the title's image. It is mapped by Vodka's own loader, so it is not in the module list: look at the start of
 // every allocation for a PE header with the right function inside.

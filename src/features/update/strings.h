@@ -12,6 +12,10 @@ struct Text {
     const wchar_t* closeGame;
     const wchar_t* keepPlaying;
     const wchar_t* star;          // the prompt that opens the repository to star it
+    const wchar_t* sectionNew;    // the titles of the release notes' sections
+    const wchar_t* sectionBetter;
+    const wchar_t* sectionFix;
+    const wchar_t* sectionThanks;
 };
 const Text& get(const wchar_t* locale);   // in the game's language, English when there is no match
 

@@ -50,6 +50,11 @@ void watch() {
     if (g_byte && *g_byte != last) { last = *g_byte; log("lastinput: the byte is now %d", last); }
 }
 
+int value() {
+    watch();   // finds the byte on the first call and logs each change
+    return g_byte ? *g_byte : -1;
+}
+
 void note(Kind kind) {
     if (!g_tried) {
         g_tried = true;

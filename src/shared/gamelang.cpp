@@ -43,8 +43,7 @@ std::atomic<int> g_state;   // 0 not started, 1 running, 2 answered, 3 searched 
 std::atomic<const wchar_t*> g_result{nullptr};
 
 bool copyMem(void* dst, uintptr_t src, size_t n) {
-    __try { memcpy(dst, reinterpret_cast<const void*>(src), n); return true; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return game::copy(dst, src, n);
 }
 
 void buildNeedles() {

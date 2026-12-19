@@ -1,6 +1,8 @@
 #define NOMINMAX
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <memory>
 using std::max;   // GDI+'s headers want these two names, and NOMINMAX keeps the macros away
 using std::min;
 #include "screen.h"
@@ -20,7 +22,8 @@ constexpr size_t kMaxRows = 11;
 
 Win g_win;
 ULONG_PTR g_gdip;
-int g_click;
+int g_click, g_wheel;
+double g_notesMax;
 bool g_padInUse, g_ps;
 RECT g_yes, g_no, g_extra, g_langPrev, g_langNext;
 std::vector<RECT> g_tabs;   // the language tabs on show, in the window's own coordinates
@@ -40,6 +43,7 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         else for (size_t i = 0; i < g_rows.size(); i++) if (PtInRect(&g_rows[i], p)) g_click = 10 + (int)i;
         return 0;
     }
+    case WM_MOUSEWHEEL: g_wheel += GET_WHEEL_DELTA_WPARAM(w) / WHEEL_DELTA; return 0;
     case WM_SETCURSOR: SetCursor(g_padInUse ? nullptr : LoadCursor(nullptr, IDC_ARROW)); return TRUE;
     }
     return DefWindowProcW(h, m, w, l);
@@ -54,9 +58,8 @@ void roundRect(GraphicsPath& p, double x, double y, double w, double h, double r
     p.CloseFigure();
 }
 
-// The sky of a late afternoon: blue-violet at the top, lilac, then pink and a warm peach at the horizon, with palms in front.
-// Far palms are lighter and fainter, near ones deeper, so the edges read as layers.
-void backdrop(Graphics& g, int w, int h, double s) {
+// The sky of a late afternoon: blue-violet at the top, lilac, then pink and a warm peach at the horizon, with a glow where the sun sets.
+void sky(Graphics& g, int w, int h) {
     LinearGradientBrush sky(Point(0, 0), Point(0, h), Color(255, 88, 76, 170), Color(255, 255, 190, 110));
     Color col[5] = {Color(255, 88, 76, 170), Color(255, 150, 98, 188), Color(255, 214, 118, 172), Color(255, 248, 156, 134), Color(255, 255, 190, 110)};
     REAL pos[5] = {0.0f, 0.32f, 0.58f, 0.8f, 1.0f};
@@ -71,19 +74,58 @@ void backdrop(Graphics& g, int w, int h, double s) {
     int n = 1;
     sun.SetSurroundColors(&edge, &n);
     g.FillPath(&sun, &glow);
+}
 
+// The palms come in three depths. Far ones are lighter and fainter, near ones deeper.
+void palms(Graphics& g, int w, double s, int depth) {
     double rw = w / s;   // the width in the 1080p units
     Color farTone(120, 150, 80, 160), midTone(185, 112, 52, 128), nearTone(235, 78, 30, 100);
-    vp::palms::draw(g, s, 0, rw * 0.17, 470, true, farTone);
-    vp::palms::draw(g, s, 1, rw - rw * 0.25, 430, false, farTone);
-    vp::palms::draw(g, s, 1, -40, 760, true, midTone);
-    vp::palms::draw(g, s, 0, rw - 330, 900, true, midTone);
-    vp::palms::draw(g, s, 0, -70, 1010, false, nearTone);
-    vp::palms::draw(g, s, 1, rw - 250, 1040, false, nearTone);
+    if (depth == 0) {
+        vp::palms::draw(g, s, 0, rw * 0.17, 470, true, farTone);
+        vp::palms::draw(g, s, 1, rw - rw * 0.25, 430, false, farTone);
+    } else if (depth == 1) {
+        vp::palms::draw(g, s, 1, -40, 760, true, midTone);
+        vp::palms::draw(g, s, 0, rw - 330, 900, true, midTone);
+    } else {
+        vp::palms::draw(g, s, 0, -70, 1010, false, nearTone);
+        vp::palms::draw(g, s, 1, rw - 250, 1040, false, nearTone);
+    }
+}
+
+// Mist over what has been drawn so far: a milky lilac haze that thickens toward the bottom. `strength` is its share of the full haze.
+void mist(Graphics& g, int w, int h, double strength) {
+    LinearGradientBrush m(Point(0, 0), Point(0, h), Color(0, 190, 150, 205), Color(0, 190, 150, 205));
+    const double at[4] = {30, 62, 88, 112};
+    Color mc[4];
+    for (int i = 0; i < 4; i++) mc[i] = Color((BYTE)(at[i] * strength), 190, 150, 205);
+    REAL mp[4] = {0.0f, 0.4f, 0.75f, 1.0f};
+    m.SetInterpolationColors(mc, mp, 4);
+    g.FillRectangle(&m, 0, 0, w, h);
+}
+
+// One depth of palms, softened by the air in front of it: drawn on its own, blurred (shrunk by `blur` and stretched back, with `keep` of
+// the sharp picture left on top) and laid over what is behind.
+void palmLayer(Graphics& g, int w, int h, double s, int depth, int blur, float keep) {
+    Bitmap layer(w, h, PixelFormat32bppPARGB);
+    {
+        Graphics lg(&layer);
+        lg.SetSmoothingMode(SmoothingModeAntiAlias);
+        palms(lg, w, s, depth);
+    }
+    if (blur > 1) {
+        Bitmap shrunk(max(1, w / blur), max(1, h / blur), PixelFormat32bppPARGB);
+        { Graphics gs(&shrunk); gs.SetInterpolationMode(InterpolationModeHighQualityBilinear); gs.DrawImage(&layer, Rect(0, 0, shrunk.GetWidth(), shrunk.GetHeight())); }
+        g.DrawImage(&shrunk, Rect(0, 0, w, h));
+    }
+    ColorMatrix k = {1, 0, 0, 0, 0,  0, 1, 0, 0, 0,  0, 0, 1, 0, 0,  0, 0, 0, blur > 1 ? keep : 1.0f, 0,  0, 0, 0, 0, 1};
+    ImageAttributes attr;
+    attr.SetColorMatrix(&k);
+    g.DrawImage(&layer, Rect(0, 0, w, h), 0, 0, w, h, UnitPixel, &attr);
 }
 
 // The sky is the same every time, so it is drawn once per window size and only copied afterwards: drawing it takes a few hundred
-// milliseconds, far too long to repeat on every change of the page.
+// milliseconds, far too long to repeat on every change of the page. The landscape is in layers and the mist falls between them, so the
+// farther a palm is the more of the mist lies over it and the softer it is: the far ones dissolve, the near ones stay almost sharp.
 Bitmap* skyFor(int w, int h, double s) {
     static Bitmap* cached;
     if (cached && (int)cached->GetWidth() == w && (int)cached->GetHeight() == h) return cached;
@@ -92,7 +134,13 @@ Bitmap* skyFor(int w, int h, double s) {
     Graphics g(cached);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-    backdrop(g, w, h, s);
+    sky(g, w, h);
+    palmLayer(g, w, h, s, 0, 5, 0.3f);
+    mist(g, w, h, 1.0);
+    palmLayer(g, w, h, s, 1, 3, 0.6f);
+    mist(g, w, h, 0.5);
+    palmLayer(g, w, h, s, 2, 2, 0.8f);
+    mist(g, w, h, 0.2);
     // Soft plum veils keep the white text readable on the bright parts of the sky: darker toward the bottom and over the list.
     LinearGradientBrush bottom(Point(0, 0), Point(0, h), Color(0, 38, 12, 58), Color(95, 38, 12, 58));
     Color vc[3] = {Color(20, 38, 12, 58), Color(45, 38, 12, 58), Color(95, 38, 12, 58)};
@@ -219,6 +267,73 @@ void languageTabs(Graphics& g, double s, double x0, double right, double cy, con
     cap(g, s, ar + 12 * s, cy, next, head, g_langNext);
 }
 
+// The release notes: plain lines first, then a block for each section that has lines (New, Better, Fix, Thanks, in that order). A block
+// is a small coloured dot and the section's title in the heading font, then a hyphen and a line for each note, the hyphens under the
+// title's first letter and the text wrapped under itself. The block is clipped to top..bottom (1080p units) and scrolls; a thin bar at
+// its right, as on the Mods page, shows the share in view. After the last note, with room around it, comes that image, on the
+// right.
+void notes(Graphics& g, double s, double px, double top, double pw, double bottom, const vp::update_feature::screen::View& v) {
+    const FontFamily& head = vp::ui::headingFamily();
+    FontFamily seg(L"Segoe UI");
+    Font body(&seg, (REAL)(24 * s), FontStyleRegular, UnitPixel), title(&head, (REAL)(26 * s), FontStyleRegular, UnitPixel);
+    SolidBrush soft(Color(255, 244, 236, 250)), white(Color(255, 255, 255, 255));
+    const Color dots[5] = {Color(255, 255, 255, 255), Color(255, 45, 212, 191), Color(255, 255, 95, 168), Color(255, 196, 170, 255), Color(255, 255, 214, 120)};
+    StringFormat mid;
+    mid.SetLineAlignment(StringAlignmentCenter);
+    mid.SetFormatFlags(StringFormatFlagsNoWrap | StringFormatFlagsNoClip);
+    auto height = [&](const std::wstring& t, double w) {
+        RectF box;
+        g.MeasureString(t.c_str(), -1, &body, RectF(0, 0, (REAL)(w * s), 4000), nullptr, &box);
+        return box.Height / s;
+    };
+    constexpr double kIndent = 22, kTextAt = 44, kBarGap = 14;
+    double view = bottom - top, at = 0;   // `at`: how far down the notes' own layout has got
+    struct Piece { int kind; double y, h; const std::wstring* text; };
+    std::vector<Piece> pieces;
+    for (int kind = 0; kind < 5; kind++) {
+        bool any = false;
+        for (const auto& n : v.notes) any = any || n.kind == kind;
+        if (!any) continue;
+        if (at > 0) at += 22;
+        if (kind) { pieces.push_back({kind, at, 34, nullptr}); at += 40; }
+        for (const auto& n : v.notes) {
+            if (n.kind != kind) continue;
+            double h = height(n.text, pw - (kind ? kTextAt : 0));
+            pieces.push_back({kind, at, h, &n.text});
+            at += h + 8;
+        }
+    }
+    g_notesMax = max(0.0, at - 8 - view);
+    double scroll = max(0.0, min(v.scroll, g_notesMax));
+    g.SetClip(RectF((REAL)((px - 8) * s), (REAL)(top * s), (REAL)((pw + 16) * s), (REAL)(view * s)));
+    for (const Piece& p : pieces) {
+        double y = top + p.y - scroll;
+        if (y + p.h < top || y > bottom) continue;
+        if (!p.text) {
+            SolidBrush dot(dots[p.kind]);
+            g.FillEllipse(&dot, (REAL)(px * s), (REAL)((y + 12) * s), (REAL)(10 * s), (REAL)(10 * s));
+            std::wstring up = v.sections[p.kind - 1];
+            CharUpperBuffW(up.data(), (DWORD)up.size());
+            g.DrawString(up.c_str(), -1, &title, RectF((REAL)((px + kIndent) * s), (REAL)(y * s), (REAL)((pw - kIndent) * s), (REAL)(34 * s)), &mid, &white);
+            continue;
+        }
+        if (p.kind) {
+            Pen hyphen(Color(230, 255, 255, 255), (REAL)(2 * s));
+            g.DrawLine(&hyphen, (REAL)((px + kIndent) * s), (REAL)((y + 16) * s), (REAL)((px + kIndent + 12) * s), (REAL)((y + 16) * s));
+        }
+        double indent = p.kind ? kTextAt : 0;
+        g.DrawString(p.text->c_str(), -1, &body, RectF((REAL)((px + indent) * s), (REAL)(y * s), (REAL)((pw - indent) * s), (REAL)((p.h + 6) * s)), nullptr, &soft);
+    }
+    g.ResetClip();
+    if (g_notesMax > 0) {
+        double total = view + g_notesMax;
+        SolidBrush track(Color(50, 255, 255, 255)), thumb(Color(200, 255, 255, 255));   // the Mods page's bar is plum on its dark page; this sky is brighter
+        double bx = px + pw + kBarGap;
+        g.FillRectangle(&track, (REAL)(bx * s), (REAL)(top * s), (REAL)(6 * s), (REAL)(view * s));
+        g.FillRectangle(&thumb, (REAL)(bx * s), (REAL)((top + view * scroll / total) * s), (REAL)(6 * s), (REAL)(view * view / total * s));
+    }
+}
+
 void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature::screen::View& v, vp::Device device) {
     using vp::update_feature::screen::Tone;
     Graphics g(&bmp);
@@ -296,10 +411,36 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
         g.DrawString(f.right.c_str(), -1, &bold, RectF(S(px) + box.Width + S(16), S(ly), S(pw), S(34)), &left, &white);
         ly += 36;
     }
-    double notesY = ly + 24;
-    g.DrawString(v.detailNotes.c_str(), -1, &body, RectF(S(px), S(notesY), S(pw), S(230)), nullptr, &soft);
-    Font msgFont(&seg, S(27), FontStyleBold, UnitPixel);
-    g.DrawString(v.message.c_str(), -1, &msgFont, RectF(S(px), S(kFooterY - 250), S(pw), S(190)), nullptr, &white);   // below the notes, which end well above
+    notes(g, s, px, ly + 24, pw, kFooterY - 80, v);
+    // The result as a notification at the top right: a dark plate with a round icon (a check, or a cross when nothing was installed).
+    if (!v.message.empty()) {
+        bool done = false;
+        for (const auto& r : v.rows) done = done || r.tone == Tone::Done;
+        Font msgFont(&seg, S(23), FontStyleBold, UnitPixel);
+        RectF box;
+        g.MeasureString(v.message.c_str(), -1, &msgFont, PointF(0, 0), StringFormat::GenericTypographic(), &box);
+        double th = 52, tw = 18 + 30 + 14 + box.Width / s + 34, tx = kFooterRight - tw, ty = 40;
+        GraphicsPath plate;
+        roundRect(plate, tx * s, ty * s, tw * s, th * s, 10 * s);
+        // Frosted glass: what is behind the plate, blurred (shrunk and stretched back), under the plum tint.
+        RectF at((REAL)(tx * s), (REAL)(ty * s), (REAL)(tw * s), (REAL)(th * s));
+        if (Bitmap* behind = bmp.Clone(Rect((int)at.X, (int)at.Y, (int)ceil(at.Width), (int)ceil(at.Height)), PixelFormat32bppPARGB)) {
+            Bitmap shrunk(max(1, (int)behind->GetWidth() / 6), max(1, (int)behind->GetHeight() / 6), PixelFormat32bppPARGB);
+            { Graphics gs(&shrunk); gs.SetInterpolationMode(InterpolationModeHighQualityBilinear); gs.DrawImage(behind, Rect(0, 0, shrunk.GetWidth(), shrunk.GetHeight())); }
+            g.SetClip(&plate);
+            g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+            g.DrawImage(&shrunk, at);
+            g.ResetClip();
+            delete behind;
+        }
+        SolidBrush shade(Color(205, 52, 24, 86));
+        g.FillPath(&shade, &plate);
+        statusIcon(g, s, (tx + 18 + 15) * s, (ty + th / 2) * s, done ? Tone::Done : Tone::Failed);
+        StringFormat mid;
+        mid.SetLineAlignment(StringAlignmentCenter);
+        mid.SetFormatFlags(StringFormatFlagsNoWrap);
+        g.DrawString(v.message.c_str(), -1, &msgFont, RectF(S(tx + 18 + 30 + 14), S(ty), S(tw), S(th)), &mid, &white);
+    }
 
     // The prompts, the back one at the far right as in the game's screens.
     double at = kFooterRight * s;
@@ -367,9 +508,12 @@ void show(HWND game, const View& v, Device device) {
         }
     }
     std::wstring key = std::to_wstring(h) + L"|" + std::to_wstring((int)device) + std::to_wstring((int)ps) + L"|" + std::to_wstring(v.selected) + L"|" + v.prefix + L"|" +
-                       v.title + L"|" + v.detailTitle + L"|" + v.detailNotes + L"|" + v.message + L"|" + std::to_wstring(v.languageSelected) + L"|" + (v.yes ? v.yes : L"") + L"|" + (v.no ? v.no : L"") + L"|" + (v.extra ? v.extra : L"");
+                       v.title + L"|" + v.detailTitle + L"|" + v.message + L"|" + std::to_wstring(v.languageSelected) + L"|" + (v.yes ? v.yes : L"") + L"|" + (v.no ? v.no : L"") + L"|" + (v.extra ? v.extra : L"");
     for (const Row& r : v.rows) key += L"|" + r.name + L"|" + std::to_wstring((int)r.tone) + L"~" + std::to_wstring((int)(r.progress * 200));
     for (const Row& r : v.facts) key += L"|" + r.name + L"|" + r.right;
+    for (const auto& n : v.notes) key += L"|" + std::to_wstring(n.kind) + n.text;
+    for (const auto& t : v.sections) key += L"|" + t;
+    key += L"|" + std::to_wstring((int)v.scroll);
     if (g_animating) key += L"#" + std::to_wstring(GetTickCount64());   // the tabs are sliding: draw every time
     if (key != g_win.key) {
         Bitmap bmp(w, h, PixelFormat32bppPARGB);
@@ -387,4 +531,6 @@ void hide() {
 }
 
 int click() { int c = g_click; g_click = 0; return c; }
+double notesMax() { return g_notesMax; }
+int wheel() { int w = g_wheel; g_wheel = 0; return w; }
 }  // namespace vp::update_feature::screen

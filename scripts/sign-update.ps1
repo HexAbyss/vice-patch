@@ -10,7 +10,8 @@
   scripts\sign-update.ps1 -Name "Vice Patch" -Version 0.1.1 -Files build\dist\VicePatch.dll -Out dist [-Notes "a few lines about the release"]
   Writes update.json, update.json.sig and the files (each named <file>.upd) to dist. Upload all of them to the release.
   -Notes may also be one text per language, which the page shows in the player's language (English when there is none):
-  -Notes @{ en = 'Fixes the Exit row.'; 'pt-BR' = 'Corrige a linha Sair.' }
+  -Notes @{ en = "[fix] Fixes the Exit row.`n[thanks] To everyone who sent logs."; 'pt-BR' = "[fix] Corrige a linha Sair.`n[thanks] A quem mandou logs." }
+  A line may start with [new], [better], [fix] or [thanks] to go under that section's title on the page.
 #>
 param(
     [switch]$NewKey,
@@ -63,11 +64,11 @@ $doc = [ordered]@{ name = $Name; version = $Version; tag = "v$Version"; files = 
 if ($Notes) {
     $texts = if ($Notes -is [System.Collections.IDictionary]) { @($Notes.Values) } else { @($Notes) }
     if ($Notes -is [System.Collections.IDictionary] -and $Notes.Count -gt 16) { throw 'At most 16 languages of notes.' }
-    foreach ($t in $texts) { if (([string]$t).Length -gt 600) { throw 'Notes are limited to 600 characters each.' } }
     $doc['notes'] = $Notes
 }
 $manifest = $doc | ConvertTo-Json -Depth 4
 $data = (New-Object System.Text.UTF8Encoding($false)).GetBytes($manifest)
+if ($data.Length -gt 128KB) { throw 'The manifest is over 128 KiB: shorten the notes (all languages together).' }
 [IO.File]::WriteAllBytes((Join-Path (Resolve-Path $Out) 'update.json'), $data)
 $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($data)
 $sig = $ec.SignHash($hash)   # r then s, 32 bytes each
