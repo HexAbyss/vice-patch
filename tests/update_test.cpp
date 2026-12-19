@@ -171,6 +171,15 @@ void notes() {
     CHECK(pickNote({{"", "all"}}, "ja-JP") == "all");
     CHECK(pickNote({{"de", "deutsch"}}, "ja-JP") == "deutsch");   // no English either: the first
     CHECK(pickNote({}, "en-US").empty());
+
+    auto lines = parseNote("[new] a\n\n[Better]  b\r\n[fix]c\nplain\n[fix]\n  [new]   d  ");
+    CHECK(lines.size() == 5);   // the empty line and the empty [fix] are dropped
+    CHECK(lines[0].section == Section::New && lines[0].text == "a");
+    CHECK(lines[1].section == Section::Better && lines[1].text == "b");   // the case of a tag does not matter
+    CHECK(lines[2].section == Section::Fix && lines[2].text == "c");
+    CHECK(lines[3].section == Section::Plain && lines[3].text == "plain");
+    CHECK(lines[4].section == Section::New && lines[4].text == "d");
+    CHECK(parseNote("").empty());
 }
 
 int main() {
