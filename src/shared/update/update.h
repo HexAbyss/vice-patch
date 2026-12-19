@@ -3,6 +3,7 @@
 // repository and, if one is newer, offers the update; the host asks the player and calls accept(). The host draws the question.
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,7 +20,8 @@ struct Mod {
 };
 
 enum class State { Idle, Checking, Ready, Installing, Finished };
-struct Offer { std::string name, from, to; Notes notes; int files; size_t bytes; };   // notes: a few lines about the release, may be empty
+// notes: a few lines about the release, may be empty.
+struct Offer { std::string name, from, to; Notes notes; int files; size_t bytes; };
 struct Outcome { std::string name; bool ok; };
 
 void start(const Mod& mod);

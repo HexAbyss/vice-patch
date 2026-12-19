@@ -31,8 +31,7 @@ bool g_hooked;
 uintptr_t g_base, g_end;
 
 bool copyMem(void* dst, uintptr_t src, size_t n) {
-    __try { memcpy(dst, reinterpret_cast<const void*>(src), n); return true; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return game::copy(dst, src, n);
 }
 template <class T> bool peek(uintptr_t a, T& v) { return copyMem(&v, a, sizeof v); }
 bool inImage(uint64_t p) { return p >= g_base && p < g_end; }

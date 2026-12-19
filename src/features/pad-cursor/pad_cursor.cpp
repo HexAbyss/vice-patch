@@ -14,7 +14,8 @@ HHOOK g_hook;
 LRESULT CALLBACK afterMessage(int code, WPARAM wParam, LPARAM lParam) {
     if (code >= 0 && g_hide) {
         const CWPRETSTRUCT* m = reinterpret_cast<const CWPRETSTRUCT*>(lParam);
-        if (m->message == WM_SETCURSOR && LOWORD(m->lParam) == HTCLIENT) SetCursor(nullptr);
+        // Any message: on the map the game sets the arrow between WM_SETCURSOR messages, and the pointer would flicker.
+        if ((m->message != WM_SETCURSOR || LOWORD(m->lParam) == HTCLIENT) && GetCursor()) SetCursor(nullptr);
     }
     return CallNextHookEx(g_hook, code, wParam, lParam);
 }

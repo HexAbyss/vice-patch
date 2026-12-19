@@ -26,6 +26,6 @@ Steps:
 
 The page starts in the game's language (`LARP_GAME_LANGUAGE`, else the Windows one, else what the pause menu shows) and the player can change it with a strip of tabs at the bottom left, in the style of the game's tab bars: left and right arrows, LB and RB (L1 and R1 on PlayStation), or a click on a tab or on the caps at the ends. It has the 13 languages Vodka offers. The choice is saved as `language=` in `hexabyss-update.ini` and is meant for the mods' own screens; the Exit game row keeps following the game's language.
 
-The page's texts are in `strings.cpp` (the translations are this project's). The release notes come from the manifest, one text per language when the maintainer gives them.
+The page's texts are in `strings.cpp` (the translations are this project's). The release notes come from the manifest, one text per language when the maintainer gives them. Each line may start with `[new]`, `[better]`, `[fix]` or `[thanks]`; the page groups the lines under those titles (the titles are in `strings.cpp`), in that order, and skips the empty groups. See docs/UPDATING.md.
 
 `config.h` holds the name, the repository, the version and the public key. If the DLL is not called `VicePatch.dll`, updates stay off.

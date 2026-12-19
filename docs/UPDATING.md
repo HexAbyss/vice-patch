@@ -21,7 +21,7 @@ The only request made is to GitHub, so GitHub sees your IP address and a generic
 
 ## How it works
 
-1. The latest release of the mod's repository has `update.json` (the manifest) and `update.json.sig`. The manifest holds the mod's name, the version, the release tag, optionally the release notes and, for each file, its name, the release asset it comes from, its SHA-256 and its size. The notes are one text or one text per language (up to 16, 600 characters each); the page shows the one in the player's language, else the same language in another region, else English.
+1. The latest release of the mod's repository has `update.json` (the manifest) and `update.json.sig`. The manifest holds the mod's name, the version, the release tag, optionally the release notes and, for each file, its name, the release asset it comes from, its SHA-256 and its size. The notes are one text or one text per language (up to 16 languages, the text as long as the manifest's 128 KiB allow); the page shows the one in the player's language, else the same language in another region, else English. A line may start with a tag that files it under a section: `[new]` (What's new), `[better]` (Improvements), `[fix]` (Fixes) or `[thanks]` (Thanks). The page writes the section titles itself, in the player's language, shows only the sections that have lines, and scrolls when the notes are long (arrow keys, the D-pad or the stick, or the mouse wheel). A line without a tag is shown as plain text above the sections.
 2. The DLL downloads both, checks the signature against the public key built into it, and ignores the release if it is not signed, is not for this mod, or is not newer than the installed version.
 3. On yes, each file is downloaded and its size and SHA-256 are compared with the manifest.
 4. A loaded DLL cannot be overwritten or deleted on Windows, but it can be renamed. So `VicePatch.dll` becomes `VicePatch.dll.old`, the new file takes the name, and the `.old` is deleted the next time the game starts. If any step fails, the steps already done are undone.
@@ -56,6 +56,6 @@ Copy `src/shared/update/`, call `update::start` with the mod's name, repository,
 
 ## Checks
 
-`test.bat` builds and runs `tests\update_test.cpp`: versions, the JSON reader, hashes and signatures, swapping files including a DLL that is loaded, the undo on failure, the leader election and the choice of release notes by language.
+`test.bat` builds and runs `tests\update_test.cpp`: versions, the JSON reader, hashes and signatures, swapping files including a DLL that is loaded, the undo on failure, the leader election, the choice of release notes by language.
 
 To try the screens in the game without a release, build with `set CL=-DVP_UPDATE_FAKE` before `build.bat`. That build pretends two mods have an update, and installing takes five seconds, with one success and one failure. Delete `hexabyss-update.ini` to see the page again after choosing Later or after the star was offered.
