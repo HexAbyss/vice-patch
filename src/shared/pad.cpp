@@ -1,6 +1,7 @@
 #include "shared/pad.h"
 #include <windows.h>
 #include <xinput.h>
+#include "shared/inputblock.h"
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -40,6 +41,18 @@ WORD xinputMask(vp::pad::Button b) {
     case vp::pad::Button::LeftShoulder: return XINPUT_GAMEPAD_LEFT_SHOULDER;
     case vp::pad::Button::RightShoulder: return XINPUT_GAMEPAD_RIGHT_SHOULDER;
     default: return XINPUT_GAMEPAD_RIGHT_THUMB;
+    }
+}
+
+// The same buttons in the bits of GameInput, which is what the game reads (inputblock::gameRead).
+uint32_t gameBit(vp::pad::Button b) {
+    switch (b) {
+    case vp::pad::Button::South: return 0x4;
+    case vp::pad::Button::East: return 0x8;
+    case vp::pad::Button::West: return 0x10;
+    case vp::pad::Button::LeftShoulder: return 0x400;
+    case vp::pad::Button::RightShoulder: return 0x800;
+    default: return 0x2000;
     }
 }
 
@@ -134,6 +147,9 @@ bool connected() {
 }
 
 bool down(Button b) {
+    uint32_t held;
+    float lx, ly;
+    if (inputblock::gameRead(held, lx, ly) && (held & gameBit(b))) return true;   // any pad the game reads, PlayStation pads on HID included
     for (DWORD i = 0; i < 4; i++) {
         XINPUT_STATE st;
         if (XInputGetState(i, &st) == ERROR_SUCCESS && (st.Gamepad.wButtons & xinputMask(b))) return true;
@@ -154,6 +170,9 @@ bool down(Button b) {
 int sideways() {
     int dir = 0;
     auto add = [&](bool left, bool right) { if (left) dir = -1; else if (right && !dir) dir = 1; };
+    uint32_t held;
+    float lx, ly;
+    if (inputblock::gameRead(held, lx, ly)) add((held & 0x100) || lx < -0.5f, (held & 0x200) || lx > 0.5f);
     for (DWORD i = 0; i < 4; i++) {
         XINPUT_STATE st;
         if (XInputGetState(i, &st) != ERROR_SUCCESS) continue;
@@ -176,6 +195,9 @@ int sideways() {
 int direction() {
     int dir = 0;
     auto add = [&](bool up, bool downPressed) { if (up) dir = -1; else if (downPressed && !dir) dir = 1; };
+    uint32_t held;
+    float lx, ly;
+    if (inputblock::gameRead(held, lx, ly)) add((held & 0x40) || ly > 0.5f, (held & 0x80) || ly < -0.5f);   // sticks are up-positive
     for (DWORD i = 0; i < 4; i++) {
         XINPUT_STATE st;
         if (XInputGetState(i, &st) != ERROR_SUCCESS) continue;
