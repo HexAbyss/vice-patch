@@ -25,6 +25,7 @@ constexpr ULONGLONG kForceMs = 10000;       // the game is ended if it has not c
 enum class Step { Idle, Asking, Installing, Result, Done };
 Step g_step;
 int g_sel;
+double g_scroll;        // how far the selected mod's notes are scrolled (1080p units)
 bool g_holding;          // the game's input is hidden for the page
 ULONGLONG g_answerAt;    // answers count from this moment on
 ULONGLONG g_closeAt;
@@ -82,7 +83,10 @@ screen::View build(const strings::Text& t, int lang, const std::vector<update::O
         const update::Offer& o = offers[g_sel];
         v.detailTitle = widen(o.name);
         v.facts = {{t.installed, widen(o.from)}, {t.newVersion, widen(o.to)}};
-        v.detailNotes = widen(update::pickNote(o.notes, narrow(strings::lang(lang).code)));
+        for (const update::NoteLine& n : update::parseNote(update::pickNote(o.notes, narrow(strings::lang(lang).code))))
+            v.notes.push_back({(int)n.section, widen(n.text)});
+        v.sections[0] = t.sectionNew; v.sections[1] = t.sectionBetter; v.sections[2] = t.sectionFix; v.sections[3] = t.sectionThanks;
+        v.scroll = g_scroll;
     }
     if (g_step == Step::Asking) { v.yes = t.update; v.no = t.later; }
     if (g_step == Step::Result) {
@@ -174,17 +178,27 @@ void tick(const Context& c) {
     bool tab = click >= 100 && click - 100 < strings::count();
     if (side || tab) {   // the language changes at once, in any step
         g_chosen = tab ? click - 100 : (lang + side + strings::count()) % strings::count();
+        g_scroll = 0;
         settings::setLanguage(narrow(strings::lang(g_chosen).code));
         log("update: language set to %s", narrow(strings::lang(g_chosen).code).c_str());
         return;
     }
-    if (click >= 10 && click - 10 < (int)offers.size()) g_sel = click - 10;
+    if (click >= 10 && click - 10 < (int)offers.size() && g_sel != click - 10) { g_sel = click - 10; g_scroll = 0; }
+    // The notes scroll while up or down is held (an arrow key, the D-pad or the stick) and with the mouse wheel. With several mods, up or
+    // down pressed again at the end of the notes moves to the previous or next mod instead.
+    static ULONGLONG lastTick;
+    double dt = (double)std::min<ULONGLONG>(c.now - lastTick, 50), room = screen::notesMax();
+    lastTick = c.now;
+    bool atEnd = k.dir < 0 ? g_scroll <= 0 : g_scroll >= room;
+    bool switchMod = k.dir && k.dir != was.dir && offers.size() > 1 && (room <= 0 || atEnd);
+    if (k.dir && room > 0 && !switchMod) g_scroll += k.dir * 0.8 * dt;
+    g_scroll = std::max(0.0, std::min(room, g_scroll - screen::wheel() * 90));
     if (c.now < g_answerAt) return;
 
     bool yes = click == 1 || (k.south && !was.south) || (k.enter && !was.enter);
     bool no = click == 2 || (k.east && !was.east) || (k.back && !was.back);
     bool star = click == 5 || (k.west && !was.west) || (k.extra && !was.extra);
-    if (!offers.empty() && k.dir && k.dir != was.dir) g_sel = ((g_sel + k.dir) % (int)offers.size() + (int)offers.size()) % (int)offers.size();   // wraps around at both ends
+    if (switchMod) { g_sel = ((g_sel + k.dir) % (int)offers.size() + (int)offers.size()) % (int)offers.size(); g_scroll = 0; }   // wraps around at both ends
 
     switch (g_step) {
     case Step::Asking:

@@ -15,7 +15,7 @@
 namespace vp::update {
 namespace {
 constexpr DWORD kStartDelayMs = 1000;        // the other mods have registered by then
-constexpr size_t kMaxManifest = 64 * 1024, kMaxFile = 64 * 1024 * 1024;
+constexpr size_t kMaxManifest = 128 * 1024, kMaxFile = 64 * 1024 * 1024;
 constexpr long long kLaterSeconds = 24 * 60 * 60;
 constexpr wchar_t kOffSwitch[] = L"hexabyss-update.off";   // a file with this name in the mods folder turns the checks off
 
@@ -63,13 +63,13 @@ bool localeName(const std::string& s) {
     return true;
 }
 
-// "notes" is a text for everyone, or an object with one text per locale. Anything over the limits is left out.
+// "notes" is a text for everyone, or an object with one text per locale. At most 16 languages; the length of a text is limited only by the manifest's size.
 Notes readNotes(const Json& j) {
     Notes out;
-    if (j.kind == Json::Str) { if (j.str.size() <= 600) out.push_back({"", j.str}); }
+    if (j.kind == Json::Str) out.push_back({"", j.str});
     else if (j.kind == Json::Obj)
         for (const auto& m : j.obj)
-            if (out.size() < 16 && localeName(m.first) && m.second.kind == Json::Str && m.second.str.size() <= 600) out.push_back({m.first, m.second.str});
+            if (out.size() < 16 && localeName(m.first) && m.second.kind == Json::Str) out.push_back({m.first, m.second.str});
     return out;
 }
 
