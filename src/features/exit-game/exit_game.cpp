@@ -2,9 +2,11 @@
 // (see README.md in this folder).
 #include "exit_game.h"
 #include <algorithm>
+#include <atomic>
 #include "features/mods-menu/mods_menu.h"
 #include "overlay.h"
 #include "selection.h"
+#include "shared/game.h"
 #include "shared/gamelang.h"
 #include "shared/inputblock.h"
 #include "shared/log.h"
@@ -12,6 +14,7 @@
 #include "shared/pausehook.h"
 #include "shared/pausemenu.h"
 #include "shared/question.h"
+#include "shared/texthook.h"
 #include "strings.h"
 
 namespace vp::exit_game {
@@ -39,6 +42,40 @@ Keys readKeys() {
     else if (!dir && (key(VK_DOWN) || key('S'))) dir = 1;
     return {pad::down(pad::Button::South), pad::down(pad::Button::East), key(VK_RETURN), key(VK_ESCAPE) || key(VK_BACK),
             key(VK_LBUTTON), dir};
+}
+
+// The rows can be the game's own: copies of its Settings row that it lays out and draws, which makes them follow the screen as its own
+// rows do. When the game's functions are not the expected ones the rows are drawn over the game instead (shared/pausehook.cpp).
+bool g_native, g_nativeTried;
+std::atomic<int> g_activate{-1};   // 0 Mods, 1 Exit: the row Accept was pressed on, read by the loop
+constexpr int kNativeRows = 6;     // the index of our first row in the game's list
+
+// Runs on the game's thread for each press of Accept. On one of our rows it is ours, and the game never sees it.
+bool acceptOnOurRow() {
+    int sel = pausemenu::selectedRow();
+    if (sel < kNativeRows || sel >= kNativeRows + 2) return false;
+    g_activate = sel - kNativeRows;
+    return true;
+}
+
+// Sets the rows' words for the game's language; the labels read them when the pause menu is built.
+void nativeTexts(const strings::Text& text) {
+    static const strings::Text* shown;
+    if (shown == &text) return;
+    shown = &text;
+    texthook::set(0, L"Mods");
+    texthook::set(1, text.row);
+}
+
+void nativeSetup(const Context& c) {
+    if (!game::base()) return;   // the game is not known yet: tried again on the next tick
+    g_nativeTried = true;
+    if (!pausehook::install() || !texthook::install()) return;
+    nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
+    const pausehook::Row rows[2] = {{texthook::hash(0), 1}, {texthook::hash(1), 2}};
+    g_native = pausehook::addRows(rows, 2);
+    if (g_native) pausehook::onAccept(&acceptOnOurRow);
+    log("exit-game: the pause rows are %s", g_native ? "the game's own" : "drawn over the game");
 }
 
 bool init() {
@@ -93,20 +130,61 @@ void leave(bool toGame) {
     else inputblock::set(false);   // the held key stays hidden from the game until it is let go
 }
 
+// The question is up: its answer closes the game or goes back to the menu. The game sees none of this input meanwhile
+// (shared/inputblock.cpp), so back does not close its pause menu.
+void askTick(const Context& c) {
+    if (g_closeAt) return;
+    question::Answer answer = question::poll(c.window, c.device);
+    if (answer == question::Answer::Yes) {
+        log("exit-game: confirmed, closing the game window");
+        PostMessageW(c.window, WM_CLOSE, 0, 0);
+        g_closeAt = c.now + kForceMs;
+    } else if (answer == question::Answer::No) {
+        g_dialog = false;
+        question::close();
+        if (g_focus >= 0) inputblock::set(true);   // our row is still the selected one
+    }
+}
+
+void openQuestion(const strings::Text& text) {
+    g_dialog = true;
+    question::open({text.title, text.body, text.yes, text.no});
+    log("exit-game: pad check (PlayStation: %s):%s", pad::playStation() ? "yes" : "no", pad::describe().c_str());
+}
+
+// With the game's own rows, the game moves the selection among all eight and draws them; this only answers an Accept on ours.
+void tickNative(const Context& c) {
+    if (mods_menu::isOpen()) return;   // the Mods page has the screen and the input
+    if (!g_openedAt) g_openedAt = c.now;
+    if (!g_asked) { g_asked = true; gamelang::start(); }
+    const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
+    int row = g_activate.exchange(-1);
+    if (g_dialog) {
+        askTick(c);
+    } else if (row == 0) {
+        mods_menu::open();
+    } else if (row == 1) {
+        openQuestion(text);
+    }
+}
+
 void tick(const Context& c) {
     if (g_closeAt && c.now > g_closeAt) {
         log("exit-game: the game did not close, ending the process");
         ExitProcess(0);
     }
-    pausehook::install();   // once the game is known, long before its pause menu is first built
+    if (!g_nativeTried) nativeSetup(c);   // once the game is known, long before its pause menu is first built
+    if (!g_native) pausehook::install();
     Keys k = readKeys();
     Keys was = g_prev;
     g_prev = k;
+    if (g_native) nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
     if (!(c.pauseMenuOpen && c.focused)) {
         if (g_openedAt) reset();
         return;
     }
     inputblock::install();
+    if (g_native) { tickNative(c); return; }
     if (mods_menu::isOpen()) { overlay::listHide(); return; }   // the Mods page has the screen and the input; the keys are tracked above
     if (!g_openedAt) {
         g_openedAt = c.now;
@@ -171,23 +249,9 @@ void tick(const Context& c) {
             mods_menu::open();
             return;
         }
-        if (row == 1) {
-            g_dialog = true;
-            question::open({text.title, text.body, text.yes, text.no});
-            log("exit-game: pad check (PlayStation: %s):%s", pad::playStation() ? "yes" : "no", pad::describe().c_str());
-        }
-    } else if (!g_closeAt) {
-        // The game sees none of this input meanwhile (shared/inputblock.cpp), so back does not close its pause menu.
-        question::Answer answer = question::poll(c.window, c.device);
-        if (answer == question::Answer::Yes) {
-            log("exit-game: confirmed, closing the game window");
-            PostMessageW(c.window, WM_CLOSE, 0, 0);
-            g_closeAt = c.now + kForceMs;
-        } else if (answer == question::Answer::No) {
-            g_dialog = false;
-            question::close();
-            if (g_focus >= 0) inputblock::set(true);   // our row is still the selected one
-        }
+        if (row == 1) openQuestion(text);
+    } else {
+        askTick(c);
     }
     int lit = g_dialog ? 1 : g_focus >= 0 ? g_ours : hovered;   // which of ours is lit, -1 for none
     if (lit >= 0 && !g_dimmed) {
