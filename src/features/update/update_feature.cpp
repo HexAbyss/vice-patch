@@ -78,7 +78,7 @@ screen::View build(const strings::Text& t, int lang, const std::vector<update::O
         }
         v.rows.push_back({widen(o.name), L"", tone, tone == screen::Tone::Working ? update::progress() : 0.0});
     }
-    v.selected = g_sel;
+    v.selected = g_step == Step::Installing ? -1 : g_sel;   // while it installs, the list has no selector and the choice of mod is locked
     if (g_sel < (int)offers.size()) {
         const update::Offer& o = offers[g_sel];
         v.detailTitle = widen(o.name);
@@ -114,10 +114,11 @@ bool init() {
     memcpy(g_mod.key, kKey, sizeof g_mod.key);
     std::string saved = settings::language();
     if (!saved.empty()) g_chosen = strings::indexOf(widen(saved).c_str());
+    update::prefetch(g_mod);   // the game takes many seconds to load: the manifest is fetched meanwhile
     return screen::init();
 }
 
-// The check begins with the game, not before: the page comes when gamestart says the game is ready.
+// The manifest is already on its way or here (prefetch in init); the check lists the mods and uses it. The page comes when gamestart says the game is ready.
 void start() {
     g_startedAt = GetTickCount64();
     update::start(g_mod);
@@ -183,14 +184,14 @@ void tick(const Context& c) {
         log("update: language set to %s", narrow(strings::lang(g_chosen).code).c_str());
         return;
     }
-    if (click >= 10 && click - 10 < (int)offers.size() && g_sel != click - 10) { g_sel = click - 10; g_scroll = 0; }
+    if (g_step != Step::Installing && click >= 10 && click - 10 < (int)offers.size() && g_sel != click - 10) { g_sel = click - 10; g_scroll = 0; }
     // The notes scroll while up or down is held (an arrow key, the D-pad or the stick) and with the mouse wheel. With several mods, up or
     // down pressed again at the end of the notes moves to the previous or next mod instead.
     static ULONGLONG lastTick;
     double dt = (double)std::min<ULONGLONG>(c.now - lastTick, 50), room = screen::notesMax();
     lastTick = c.now;
     bool atEnd = k.dir < 0 ? g_scroll <= 0 : g_scroll >= room;
-    bool switchMod = k.dir && k.dir != was.dir && offers.size() > 1 && (room <= 0 || atEnd);
+    bool switchMod = g_step != Step::Installing && k.dir && k.dir != was.dir && offers.size() > 1 && (room <= 0 || atEnd);
     if (k.dir && room > 0 && !switchMod) g_scroll += k.dir * 0.8 * dt;
     g_scroll = std::max(0.0, std::min(room, g_scroll - screen::wheel() * 90));
     if (c.now < g_answerAt) return;

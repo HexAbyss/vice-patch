@@ -1,6 +1,7 @@
 // Updating a mod from inside the game (see docs/UPDATING.md). A mod calls start() once. Of the mods in the process that carry this
 // module, the first to start is the leader: after a pause it reads each mod's signed manifest from the latest release of its
-// repository and, if one is newer, offers the update; the host asks the player and calls accept(). The host draws the question.
+// repository (this mod's own may be fetched ahead with prefetch()) and, if one is newer, offers the update; the host asks the player
+// and calls accept(). The host draws the question.
 #pragma once
 #include <cstdint>
 #include <memory>
@@ -24,6 +25,7 @@ enum class State { Idle, Checking, Ready, Installing, Finished };
 struct Offer { std::string name, from, to; Notes notes; int files; size_t bytes; };
 struct Outcome { std::string name; bool ok; };
 
+void prefetch(const Mod& mod);       // optional: fetches this mod's manifest in the background right away, so start()'s check finds it ready
 void start(const Mod& mod);
 bool isLeader();
 bool checked();                      // nothing more will come from the check: it is over, or this mod is not the one checking

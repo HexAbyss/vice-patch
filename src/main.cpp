@@ -71,8 +71,8 @@ DWORD WINAPI run(LPVOID) {
         memset(&s, 0, sizeof s);   // padding included, so the comparison below sees only real changes
         if (!game::read(s)) continue;
         if (memcmp(&s, &last, sizeof s)) {
-            vp::log("frontend=%u userPause=%u menuPause=%u sysPause=%u extraPause=%u hudPause=%u hudShop=%u -> pause menu %s", s.frontend,
-                    s.userPause, s.menuPause, s.sysPause, s.extraPause, s.hudPause, s.hudShop, game::pauseMenuOpen(s) ? "open" : "closed");
+            vp::log("frontend=%u userPause=%u menuPause=%u sysPause=%u extraPause=%u hudPause=%u hudShop=%u hudTitle=%u -> pause menu %s", s.frontend,
+                    s.userPause, s.menuPause, s.sysPause, s.extraPause, s.hudPause, s.hudShop, s.hudTitle, game::pauseMenuOpen(s) ? "open" : "closed");
             last = s;
         }
 
@@ -80,6 +80,7 @@ DWORD WINAPI run(LPVOID) {
         HWND front = GetForegroundWindow();
         // Our own windows (a feature's overlay) are on this thread, and count as the game being in front.
         bool focused = gw && !IsIconic(gw) && front && (front == gw || GetWindowThreadProcessId(front, nullptr) == GetCurrentThreadId());
+        vp::inputblock::guardWindow(gw);
         vp::updateInput();
         vp::Context c{s, game::pauseMenuOpen(s), gw, focused, vp::lastDevice(), locale, now};
         bool was = vp::gamestart::started();
