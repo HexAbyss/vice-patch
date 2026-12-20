@@ -111,21 +111,15 @@ void mist(Graphics& g, int w, int h, double strength) {
     g.FillRectangle(&m, 0, 0, w, h);
 }
 
-// One depth of palms, softened by the air in front of it: drawn on its own, blurred (shrunk by `blur` and stretched back, with `keep` of
-// the sharp picture left on top) and laid over what is behind.
-void palmLayer(Graphics& g, int w, int h, double s, int depth, int blur, float keep) {
+// One depth of palms, made fainter by the air in front of it: drawn on its own, sharp, and laid over what is behind with `opacity`.
+void palmLayer(Graphics& g, int w, int h, double s, int depth, float opacity) {
     Bitmap layer(w, h, PixelFormat32bppPARGB);
     {
         Graphics lg(&layer);
         lg.SetSmoothingMode(SmoothingModeAntiAlias);
         palms(lg, w, s, depth);
     }
-    if (blur > 1) {
-        Bitmap shrunk(max(1, w / blur), max(1, h / blur), PixelFormat32bppPARGB);
-        { Graphics gs(&shrunk); gs.SetInterpolationMode(InterpolationModeHighQualityBilinear); gs.DrawImage(&layer, Rect(0, 0, shrunk.GetWidth(), shrunk.GetHeight())); }
-        g.DrawImage(&shrunk, Rect(0, 0, w, h));
-    }
-    ColorMatrix k = {1, 0, 0, 0, 0,  0, 1, 0, 0, 0,  0, 0, 1, 0, 0,  0, 0, 0, blur > 1 ? keep : 1.0f, 0,  0, 0, 0, 0, 1};
+    ColorMatrix k = {1, 0, 0, 0, 0,  0, 1, 0, 0, 0,  0, 0, 1, 0, 0,  0, 0, 0, opacity, 0,  0, 0, 0, 0, 1};
     ImageAttributes attr;
     attr.SetColorMatrix(&k);
     g.DrawImage(&layer, Rect(0, 0, w, h), 0, 0, w, h, UnitPixel, &attr);
@@ -133,7 +127,7 @@ void palmLayer(Graphics& g, int w, int h, double s, int depth, int blur, float k
 
 // The sky is the same every time, so it is drawn once per window size and only copied afterwards: drawing it takes a few hundred
 // milliseconds, far too long to repeat on every change of the page. The landscape is in layers and the mist falls between them, so the
-// farther a palm is the more of the mist lies over it and the softer it is: the far ones dissolve, the near ones stay almost sharp.
+// farther a palm is the fainter it is and the more of the mist lies over it: the far ones dissolve, the near ones stay solid. Every palm is drawn sharp.
 Bitmap* skyFor(int w, int h, double s) {
     static Bitmap* cached;
     if (cached && (int)cached->GetWidth() == w && (int)cached->GetHeight() == h) return cached;
@@ -143,11 +137,11 @@ Bitmap* skyFor(int w, int h, double s) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     sky(g, w, h);
-    palmLayer(g, w, h, s, 0, 5, 0.3f);
+    palmLayer(g, w, h, s, 0, 0.45f);
     mist(g, w, h, 1.0);
-    palmLayer(g, w, h, s, 1, 3, 0.6f);
+    palmLayer(g, w, h, s, 1, 0.75f);
     mist(g, w, h, 0.5);
-    palmLayer(g, w, h, s, 2, 2, 0.8f);
+    palmLayer(g, w, h, s, 2, 1.0f);
     mist(g, w, h, 0.2);
     // Soft plum veils keep the white text readable on the bright parts of the sky: darker toward the bottom and over the list.
     LinearGradientBrush bottom(Point(0, 0), Point(0, h), Color(0, 38, 12, 58), Color(95, 38, 12, 58));
