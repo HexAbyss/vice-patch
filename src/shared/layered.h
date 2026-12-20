@@ -3,11 +3,26 @@
 #pragma once
 #include <windows.h>
 #include <gdiplus.h>
+#include <algorithm>
 #include <cmath>
 #include <string>
 
 namespace vp::layered {
-constexpr double kRefH = 1080;
+constexpr double kRefW = 1920, kRefH = 1080;
+constexpr double kMaxAspect = 2560.0 / 1080;   // the page's content gets at most the width of a 21:9 window
+
+// Where the page's layout falls in a window of w x h pixels, with `s` the scale of text, icons and lines (the height over 1080). The
+// layout is drawn for 1920 units across: a place `x` of it is that share of the content's width, and the content is the window's
+// width, centred when the window is wider than 21:9. Sizes of text and icons keep to `s`, so nothing is stretched.
+struct Frame {
+    double s, cx, ox;   // cx: pixels per horizontal unit
+    double u(double x) const { return (ox + x * cx) / s; }   // a place across, in units of `s` (what the drawing code multiplies by s)
+    double uw(double x) const { return x * cx / s; }          // a width across, the same way
+};
+inline Frame frameOf(int w, int h, double s) {
+    double cw = std::min<double>(w, kMaxAspect * h);
+    return {s, cw / kRefW, (w - cw) / 2};
+}
 
 struct Win {
     HWND hwnd = nullptr;
@@ -29,16 +44,20 @@ inline void blit(Win& win, Gdiplus::Bitmap& bmp) {
     SelectObject(mem, old); DeleteObject(hbm); DeleteDC(mem); ReleaseDC(nullptr, screen);
 }
 
-// The window's rectangle on screen, and the scale of the game's 1080p layout in its window.
-inline bool place(HWND game, double rx, double ry, double rw, double rh, bool fullWidth, int& x, int& y, int& w, int& h, double& s) {
+// The window's rectangle on screen, and the scale of the game's 1080p layout in its window. The game stretches its 1920x1080 layout
+// to the window on each axis alone (on a 21:9 window its rows keep their 1080p width and get shorter), so a part of that layout is
+// placed with the horizontal scale `sx` and the vertical `s`. Whatever is drawn on its own over the whole window uses `s` alone.
+inline bool place(HWND game, double rx, double ry, double rw, double rh, bool fullWidth, int& x, int& y, int& w, int& h, double& s, double* sxOut = nullptr) {
     RECT cr;
     POINT origin{0, 0};
     if (!GetClientRect(game, &cr) || cr.bottom < 200) return false;
     ClientToScreen(game, &origin);
     s = cr.bottom / kRefH;
-    x = origin.x + (int)std::lround(rx * s);
+    double sx = cr.right / kRefW;
+    if (sxOut) *sxOut = sx;
+    x = origin.x + (int)std::lround(rx * sx);
     y = origin.y + (int)std::lround(ry * s);
-    w = fullWidth ? cr.right - (int)std::lround(rx * s) : (int)std::lround(rw * s);
+    w = fullWidth ? cr.right - (int)std::lround(rx * sx) : (int)std::lround(rw * sx);
     h = fullWidth ? cr.bottom - (int)std::lround(ry * s) : (int)std::lround(rh * s);
     return true;
 }

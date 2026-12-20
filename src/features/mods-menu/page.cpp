@@ -16,11 +16,23 @@ using vp::mods_menu::page::Click;
 
 namespace {
 // The Settings page's layout at 1080p.
-constexpr double kLeft = 42, kListW = 936, kRowH = 68.4, kPanelX = 1170, kPanelW = 700, kFooterY = 1031, kFooterRight = 1870;
-constexpr double kTabsRight = 999;   // the tabs end here at most; the right cap is 15 px after, as far from them as the left cap is from the first
-constexpr double kTrackX = 680, kTrackW = 182, kValueX = 915;   // a slider
-constexpr double kTextRight = 767, kCountX = 790, kPrevX = 902, kNextX = 938, kSwitchX = 883, kSwitchW = 62, kSwitchH = 32, kRadioX = 936;   // choices, switches, radios
-constexpr double kHeadingH = 98, kListTop = 147, kListBottom = 840, kClipTop = 170, kBarX = 988;   // headings take 98 px; the list is clipped to kListTop..kListBottom
+// The columns across, in the 1920-unit layout. `g_c` holds them in units of the scale for the window being drawn (see layered::Frame): the
+// blocks are shares of the content's width, and what sits inside a row is measured from the row's right edge.
+struct Cols { double left, listW, panelX, panelW, footerRight, tabsRight, trackX, valueX, textRight, countX, prevX, nextX, switchX, radioX, barX; };
+constexpr Cols kRef = {42, 936, 1170, 700, 1870, 999, 680, 915, 767, 790, 902, 938, 883, 936, 988};
+constexpr double kRowH = 68.4, kFooterY = 1031;
+constexpr double kTrackW = 182;   // a slider
+constexpr double kSwitchW = 62, kSwitchH = 32;   // switches
+Cols g_c = kRef;
+void fit(const vp::layered::Frame& f) {
+    g_c.left = f.u(kRef.left); g_c.listW = f.uw(kRef.listW); g_c.panelX = f.u(kRef.panelX); g_c.panelW = f.uw(kRef.panelW);
+    g_c.footerRight = f.u(kRef.footerRight); g_c.tabsRight = f.u(kRef.tabsRight);
+    double was = kRef.left + kRef.listW, now = g_c.left + g_c.listW;
+    auto r = [&](double x) { return now + (x - was); };
+    g_c.trackX = r(kRef.trackX); g_c.valueX = r(kRef.valueX); g_c.textRight = r(kRef.textRight); g_c.countX = r(kRef.countX);
+    g_c.prevX = r(kRef.prevX); g_c.nextX = r(kRef.nextX); g_c.switchX = r(kRef.switchX); g_c.radioX = r(kRef.radioX); g_c.barX = r(kRef.barX);
+}
+constexpr double kHeadingH = 98, kListTop = 147, kListBottom = 840, kClipTop = 170;   // headings take 98 px; the list is clipped to kListTop..kListBottom
 constexpr double kHeadingText = 65;   // the heading's text centre, from the top of its block
 
 Win g_win;
@@ -96,7 +108,7 @@ Bitmap* backdropFor(int w, int h, double s) {
     Color tone(200, 67, 43, 79);
     vp::palms::draw(g, s, 0, rw - 330, 900, true, Color(150, 84, 52, 92));
     vp::palms::draw(g, s, 1, rw - 250, 1040, false, tone);
-    vp::palms::draw(g, s, 0, 920, 520, false, Color(110, 76, 48, 86));
+    vp::palms::draw(g, s, 0, rw * 0.479, 520, false, Color(110, 76, 48, 86));
     return cached;
 }
 
@@ -121,15 +133,15 @@ void cap(Graphics& g, double s, double x, double cy, const std::wstring& text, c
 void tabBar(Graphics& g, double s, const vp::mods_menu::page::View& v, vp::Device device) {
     const FontFamily& head = vp::ui::headingFamily();
     Font font(&head, (REAL)(24 * s), FontStyleRegular, UnitPixel);
-    double cy = 100 * s, th = 32 * s, slant = 8 * s, gap = 4 * s, x = 91 * s;
+    double cy = 100 * s, th = 32 * s, slant = 8 * s, gap = 4 * s, x = (g_c.left + 49) * s;
     bool pad = device == vp::Device::Pad;
     g_cap[0] = g_cap[1] = RECT{};
-    cap(g, s, kLeft * s, cy, pad ? (g_ps ? L"L1" : L"LB") : L"Q", head, g_cap[0]);
+    cap(g, s, g_c.left * s, cy, pad ? (g_ps ? L"L1" : L"LB") : L"Q", head, g_cap[0]);
     StringFormat label(StringFormat::GenericTypographic());
     label.SetLineAlignment(StringAlignmentCenter);
     label.SetFormatFlags(StringFormatFlagsNoWrap);
     // The tabs are as wide as their names. The right cap sits the same distance from the last tab as the left cap from the first, unless
-    // the tabs fill the bar up to kTabsRight: then it stays there, the tabs are clipped at it, and the strip slides to keep the selected one in view.
+    // the tabs fill the bar up to its right limit: then it stays there, the tabs are clipped at it, and the strip slides to keep the selected one in view.
     std::vector<double> width(v.tabs.size());
     std::vector<std::wstring> names(v.tabs.size());
     double total = 0;
@@ -141,7 +153,7 @@ void tabBar(Graphics& g, double s, const vp::mods_menu::page::View& v, vp::Devic
         width[i] = box.Width + 32 * s;
         total += width[i] + (i ? gap : 0);
     }
-    double room = kTabsRight * s - x;
+    double room = g_c.tabsRight * s - x;
     bool slides = total > room;
     double shift = 0;
     if (slides && v.tab >= 0 && v.tab < (int)v.tabs.size()) {
@@ -165,7 +177,7 @@ void tabBar(Graphics& g, double s, const vp::mods_menu::page::View& v, vp::Devic
         at += w + gap;
     }
     if (slides) g.ResetClip();
-    cap(g, s, slides ? kTabsRight * s + (91 - 76) * s : x + total + (91 - 76) * s, cy, pad ? (g_ps ? L"R1" : L"RB") : L"E", head, g_cap[1]);
+    cap(g, s, slides ? g_c.tabsRight * s + (91 - 76) * s : x + total + (91 - 76) * s, cy, pad ? (g_ps ? L"R1" : L"RB") : L"E", head, g_cap[1]);
 }
 
 // The controls of the game's lists, at the right of a row. `x` is in 1080p units from the window's left, `s` scales to pixels.
@@ -173,16 +185,16 @@ void tabBar(Graphics& g, double s, const vp::mods_menu::page::View& v, vp::Devic
 void slider(Graphics& g, double s, double y, double rowH, int value, int top, bool on, bool enabled, const FontFamily& seg, RECT& hit) {
     double cy = y + rowH / 2, th = 14;
     BYTE fade = enabled ? 255 : 110;
-    RectF track((REAL)(kTrackX * s), (REAL)((cy - th / 2) * s), (REAL)(kTrackW * s), (REAL)(th * s));
+    RectF track((REAL)(g_c.trackX * s), (REAL)((cy - th / 2) * s), (REAL)(kTrackW * s), (REAL)(th * s));
     SolidBrush rail(on ? Color(fade, 228, 224, 232) : Color(fade, 143, 118, 147));
     g.FillRectangle(&rail, track);
     double fill = kTrackW * value / (double)max(1, top);
     SolidBrush pink(Color(fade, 253, 138, 180));
-    g.FillRectangle(&pink, (REAL)(kTrackX * s), (REAL)((cy - th / 2) * s), (REAL)(fill * s), (REAL)(th * s));
+    g.FillRectangle(&pink, (REAL)(g_c.trackX * s), (REAL)((cy - th / 2) * s), (REAL)(fill * s), (REAL)(th * s));
     Pen rim(Color(fade, 52, 40, 62), (REAL)max(1.0, 1.5 * s));
     g.DrawRectangle(&rim, track.X, track.Y, track.Width, track.Height);
     if (fill > 0) g.DrawRectangle(&rim, track.X, track.Y, (REAL)(fill * s), track.Height);
-    double hx = (kTrackX + fill) * s;
+    double hx = (g_c.trackX + fill) * s;
     SolidBrush stem(on ? Color(fade, 246, 226, 236) : Color(fade, 250, 214, 228));
     g.FillRectangle(&stem, (REAL)(hx - 2.5 * s), (REAL)((cy - 12) * s), (REAL)(5 * s), (REAL)(24 * s));
     g.DrawRectangle(&rim, (REAL)(hx - 2.5 * s), (REAL)((cy - 12) * s), (REAL)(5 * s), (REAL)(24 * s));
@@ -193,8 +205,8 @@ void slider(Graphics& g, double s, double y, double rowH, int value, int top, bo
     SolidBrush ink(on ? Color(fade, 28, 24, 40) : Color(fade, 230, 230, 230));
     wchar_t text[8];
     swprintf(text, 8, L"%d", value);
-    g.DrawString(text, -1, &num, RectF((REAL)((kValueX - 30) * s), (REAL)(y * s), (REAL)(60 * s), (REAL)(rowH * s)), &mid, &ink);
-    hit = {(LONG)((kTrackX - 8) * s), (LONG)(y * s), (LONG)((kTrackX + kTrackW + 8) * s), (LONG)((y + rowH) * s)};
+    g.DrawString(text, -1, &num, RectF((REAL)((g_c.valueX - 30) * s), (REAL)(y * s), (REAL)(60 * s), (REAL)(rowH * s)), &mid, &ink);
+    hit = {(LONG)((g_c.trackX - 8) * s), (LONG)(y * s), (LONG)((g_c.trackX + kTrackW + 8) * s), (LONG)((y + rowH) * s)};
 }
 
 // A switch: the word for its state, then a pill with a round knob: at the left and plain when off, at the right on pink when on.
@@ -206,8 +218,8 @@ void toggle(Graphics& g, double s, double y, double rowH, int value, const std::
     rightAlign.SetAlignment(StringAlignmentFar);
     rightAlign.SetLineAlignment(StringAlignmentCenter);
     SolidBrush ink(on ? Color(fade, 28, 24, 40) : Color(fade, 230, 230, 230));
-    g.DrawString(word.c_str(), -1, &font, RectF((REAL)((kSwitchX - 200) * s), (REAL)(y * s), (REAL)(188 * s), (REAL)(rowH * s)), &rightAlign, &ink);
-    double x = kSwitchX, w = kSwitchW, h = kSwitchH;
+    g.DrawString(word.c_str(), -1, &font, RectF((REAL)((g_c.switchX - 200) * s), (REAL)(y * s), (REAL)(188 * s), (REAL)(rowH * s)), &rightAlign, &ink);
+    double x = g_c.switchX, w = kSwitchW, h = kSwitchH;
     GraphicsPath pill;
     roundRect(pill, x * s, (cy - h / 2) * s, w * s, h * s, h / 2 * s);
     SolidBrush body(value ? Color(fade, 253, 138, 180) : on ? Color(fade, 250, 250, 250) : Color(fade, 151, 121, 153));
@@ -232,14 +244,14 @@ void choice(Graphics& g, double s, double y, double rowH, int value, int count, 
     mid.SetLineAlignment(StringAlignmentCenter);
     mid.SetFormatFlags(StringFormatFlagsNoWrap);
     SolidBrush ink(on ? Color(fade, 28, 24, 40) : Color(fade, 230, 230, 230)), faint(on ? Color(fade, 98, 84, 108) : Color((BYTE)(fade * 190 / 255), 214, 196, 216));
-    g.DrawString(word.c_str(), -1, &font, RectF((REAL)((kTextRight - 300) * s), (REAL)(y * s), (REAL)(300 * s), (REAL)(rowH * s)), &rightAlign, &ink);
+    g.DrawString(word.c_str(), -1, &font, RectF((REAL)((g_c.textRight - 300) * s), (REAL)(y * s), (REAL)(300 * s), (REAL)(rowH * s)), &rightAlign, &ink);
     std::wstring n = std::to_wstring(value + 1), of = L"/ " + std::to_wstring(count);
-    g.DrawString(n.c_str(), -1, &font, RectF((REAL)(kCountX * s), (REAL)(y * s), (REAL)(40 * s), (REAL)(rowH * s)), &mid, &ink);
-    g.DrawString(of.c_str(), -1, &font, RectF((REAL)((kCountX + 30) * s), (REAL)(y * s), (REAL)(70 * s), (REAL)(rowH * s)), &mid, &faint);
+    g.DrawString(n.c_str(), -1, &font, RectF((REAL)(g_c.countX * s), (REAL)(y * s), (REAL)(40 * s), (REAL)(rowH * s)), &mid, &ink);
+    g.DrawString(of.c_str(), -1, &font, RectF((REAL)((g_c.countX + 30) * s), (REAL)(y * s), (REAL)(70 * s), (REAL)(rowH * s)), &mid, &faint);
     Pen arrow(on ? Color(fade, 28, 24, 40) : Color(fade, 230, 230, 230), (REAL)(2.0 * s));
     arrow.SetStartCap(LineCapRound); arrow.SetEndCap(LineCapRound); arrow.SetLineJoin(LineJoinRound);
     for (int side = -1; side <= 1; side += 2) {
-        double ax = (side < 0 ? kPrevX : kNextX) * s, d = 9 * s;
+        double ax = (side < 0 ? g_c.prevX : g_c.nextX) * s, d = 9 * s;
         PointF pts[3] = {PointF((REAL)(ax - side * d * 0.5), (REAL)(cy * s - d)), PointF((REAL)(ax + side * d * 0.5), (REAL)(cy * s)), PointF((REAL)(ax - side * d * 0.5), (REAL)(cy * s + d))};
         g.DrawLines(&arrow, pts, 3);
         RECT r = {(LONG)(ax - 16 * s), (LONG)(y * s), (LONG)(ax + 16 * s), (LONG)((y + rowH) * s)};
@@ -251,11 +263,11 @@ void choice(Graphics& g, double s, double y, double rowH, int value, int count, 
 void radio(Graphics& g, double s, double y, double rowH, int value, bool on, bool enabled) {
     double cy = y + rowH / 2, r = 16;
     BYTE fade = enabled ? 255 : 110;
-    RectF ring((REAL)((kRadioX - r) * s), (REAL)((cy - r) * s), (REAL)(2 * r * s), (REAL)(2 * r * s));
+    RectF ring((REAL)((g_c.radioX - r) * s), (REAL)((cy - r) * s), (REAL)(2 * r * s), (REAL)(2 * r * s));
     Pen rim(on ? Color((BYTE)(fade * 70 / 255), 20, 10, 30) : Color((BYTE)(fade * 70 / 255), 255, 255, 255), (REAL)(2 * s));
     g.DrawEllipse(&rim, ring);
     double d = 10.5;
-    RectF dot((REAL)((kRadioX - d) * s), (REAL)((cy - d) * s), (REAL)(2 * d * s), (REAL)(2 * d * s));
+    RectF dot((REAL)((g_c.radioX - d) * s), (REAL)((cy - d) * s), (REAL)(2 * d * s), (REAL)(2 * d * s));
     if (value) {
         SolidBrush pink(Color(fade, 253, 138, 180));
         g.FillEllipse(&pink, dot);
@@ -266,6 +278,7 @@ void radio(Graphics& g, double s, double y, double rowH, int value, bool on, boo
 
 void renderPage(Bitmap& bmp, int w, int h, double s, const vp::mods_menu::page::View& v, vp::Device device) {
     using vp::mods_menu::page::Kind;
+    fit(vp::layered::frameOf(w, h, s));
     Graphics g(&bmp);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAlias);
@@ -281,7 +294,7 @@ void renderPage(Bitmap& bmp, int w, int h, double s, const vp::mods_menu::page::
     auto S = [&](double x) { return (REAL)(x * s); };
 
     Font titleFont(&head, S(38), FontStyleRegular, UnitPixel);
-    g.DrawString(upper(v.title).c_str(), -1, &titleFont, RectF(S(kLeft), S(26), S(900), S(50)), &left, &white);
+    g.DrawString(upper(v.title).c_str(), -1, &titleFont, RectF(S(g_c.left), S(26), S(900), S(50)), &left, &white);
     tabBar(g, s, v, device);
 
     // The settings of the selected mod, in the game's list style: a heading opens a group, the selected row is the game's white bar
@@ -305,7 +318,7 @@ void renderPage(Bitmap& bmp, int w, int h, double s, const vp::mods_menu::page::
         const auto& it = v.items[i];
         double y = kListTop + top[i] - g_scroll;
         if (it.kind == Kind::Heading) {
-            g.DrawString(upper(it.name).c_str(), -1, &sectionFont, RectF(S(kLeft), S(y + kHeadingText - 24), S(kListW), S(48)), &left, &white);
+            g.DrawString(upper(it.name).c_str(), -1, &sectionFont, RectF(S(g_c.left), S(y + kHeadingText - 24), S(g_c.listW), S(48)), &left, &white);
             continue;
         }
         settings++;
@@ -313,28 +326,28 @@ void renderPage(Bitmap& bmp, int w, int h, double s, const vp::mods_menu::page::
         bool on = (int)i == v.selected;
         BYTE fade = it.enabled ? 255 : 110;
         if (on) {
-            LinearGradientBrush bar(PointF(S(kLeft), 0), PointF(S(kLeft + kListW), 0), Color(255, 249, 249, 249), Color(255, 162, 132, 162));
+            LinearGradientBrush bar(PointF(S(g_c.left), 0), PointF(S(g_c.left + g_c.listW), 0), Color(255, 249, 249, 249), Color(255, 162, 132, 162));
             Color mid[3] = {Color(255, 249, 249, 249), Color(255, 243, 241, 243), Color(255, 162, 132, 162)};
             REAL pos[3] = {0.0f, 0.62f, 1.0f};
             bar.SetInterpolationColors(mid, pos, 3);
-            g.FillRectangle(&bar, S(kLeft), S(y), S(kListW), S(kRowH));
+            g.FillRectangle(&bar, S(g_c.left), S(y), S(g_c.listW), S(kRowH));
         } else {
             Pen rule(Color(255, 124, 97, 131), (REAL)max(1.0, s));
-            g.DrawLine(&rule, S(kLeft), S(y + kRowH), S(kLeft + kListW * 0.97), S(y + kRowH));
+            g.DrawLine(&rule, S(g_c.left), S(y + kRowH), S(g_c.left + g_c.listW * 0.97), S(y + kRowH));
         }
         SolidBrush ink(on ? Color(fade, 28, 24, 40) : Color(fade, 230, 230, 230));
-        g.DrawString(it.name.c_str(), -1, &rowFont, RectF(S(kLeft + 17), S(y), S(600), S(kRowH)), &left, &ink);
+        g.DrawString(it.name.c_str(), -1, &rowFont, RectF(S(g_c.left + 17), S(y), S(600), S(kRowH)), &left, &ink);
         RECT track = {}, prev = {}, next = {};
         LONG act = 0;
         switch (it.kind) {
         case Kind::Slider: slider(g, s, y, kRowH, it.value, it.max, on, it.enabled, seg, track); break;
-        case Kind::Toggle: toggle(g, s, y, kRowH, it.value, it.text, on, it.enabled, seg); act = (LONG)((kSwitchX - 160) * s); break;
-        case Kind::Choice: choice(g, s, y, kRowH, it.value, it.max, it.text, on, it.enabled, seg, prev, next); act = (LONG)(kTextRight * s) - 200; break;
-        case Kind::Radio: radio(g, s, y, kRowH, it.value, on, it.enabled); act = (LONG)(kLeft * s); break;
+        case Kind::Toggle: toggle(g, s, y, kRowH, it.value, it.text, on, it.enabled, seg); act = (LONG)((g_c.switchX - 160) * s); break;
+        case Kind::Choice: choice(g, s, y, kRowH, it.value, it.max, it.text, on, it.enabled, seg, prev, next); act = (LONG)(g_c.textRight * s) - 200; break;
+        case Kind::Radio: radio(g, s, y, kRowH, it.value, on, it.enabled); act = (LONG)(g_c.left * s); break;
         default: break;
         }
         if (it.enabled) {
-            g_rows.push_back({(LONG)(kLeft * s), (LONG)(y * s), (LONG)((kLeft + kListW) * s), (LONG)((y + kRowH) * s)});
+            g_rows.push_back({(LONG)(g_c.left * s), (LONG)(y * s), (LONG)((g_c.left + g_c.listW) * s), (LONG)((y + kRowH) * s)});
             g_tracks.push_back(track); g_prevs.push_back(prev); g_nexts.push_back(next);
             g_rowIndex.push_back((int)i); g_acts.push_back(act);
         }
@@ -343,27 +356,27 @@ void renderPage(Bitmap& bmp, int w, int h, double s, const vp::mods_menu::page::
     if (total > view) {   // the thin bar at the list's right: the thumb is the share of the list in view
         SolidBrush trackBrush(Color(255, 96, 60, 103)), thumb(Color(255, 142, 104, 142));
         double bh = view - 40;
-        g.FillRectangle(&trackBrush, S(kBarX), S(kListTop + 33), S(6), S(bh));
-        g.FillRectangle(&thumb, S(kBarX), S(kListTop + 33 + bh * g_scroll / total), S(6), S(bh * view / total));
+        g.FillRectangle(&trackBrush, S(g_c.barX), S(kListTop + 33), S(6), S(bh));
+        g.FillRectangle(&thumb, S(g_c.barX), S(kListTop + 33 + bh * g_scroll / total), S(6), S(bh * view / total));
     }
     if (settings > 0) {   // the place in the list, at the bottom left: "2 / 5", the total dimmer
         Font count(&head, S(30), FontStyleRegular, UnitPixel);
         std::wstring a = std::to_wstring(place), b = L" / " + std::to_wstring(settings);
         RectF box;
         g.MeasureString(a.c_str(), -1, &count, PointF(0, 0), StringFormat::GenericTypographic(), &box);
-        g.DrawString(a.c_str(), -1, &count, RectF(S(kLeft), S(862), S(200), S(46)), &left, &white);
-        g.DrawString(b.c_str(), -1, &count, RectF(S(kLeft) + box.Width + S(2), S(862), S(200), S(46)), &left, &dim);
+        g.DrawString(a.c_str(), -1, &count, RectF(S(g_c.left), S(862), S(200), S(46)), &left, &white);
+        g.DrawString(b.c_str(), -1, &count, RectF(S(g_c.left) + box.Width + S(2), S(862), S(200), S(46)), &left, &dim);
     }
 
     // The note on the selected setting: its name with the pink rule under it, then its text.
     Font detailHead(&head, S(40), FontStyleRegular, UnitPixel), text(&seg, S(25), FontStyleRegular, UnitPixel);
-    g.DrawString(upper(v.detailTitle).c_str(), -1, &detailHead, RectF(S(kPanelX), S(184), S(kPanelW), S(56)), &left, &white);
-    LinearGradientBrush rule(PointF(S(kPanelX), 0), PointF(S(kPanelX + kPanelW + 40), 0), Color(255, 182, 101, 149), Color(0, 182, 101, 149));
-    g.FillRectangle(&rule, S(kPanelX), S(242), S(kPanelW + 40), (REAL)max(2.0, 2 * s));
-    g.DrawString(v.detailText.c_str(), -1, &text, RectF(S(kPanelX), S(268), S(kPanelW), S(300)), nullptr, &body);
+    g.DrawString(upper(v.detailTitle).c_str(), -1, &detailHead, RectF(S(g_c.panelX), S(184), S(g_c.panelW), S(56)), &left, &white);
+    LinearGradientBrush rule(PointF(S(g_c.panelX), 0), PointF(S(g_c.panelX + g_c.panelW + 40), 0), Color(255, 182, 101, 149), Color(0, 182, 101, 149));
+    g.FillRectangle(&rule, S(g_c.panelX), S(242), S(g_c.panelW + 40), (REAL)max(2.0, 2 * s));
+    g.DrawString(v.detailText.c_str(), -1, &text, RectF(S(g_c.panelX), S(268), S(g_c.panelW), S(300)), nullptr, &body);
 
     // The prompts, the back one at the rightAlign right as in the game's screens.
-    double at = kFooterRight * s;
+    double at = g_c.footerRight * s;
     g_restore = g_back = RECT{};
     at = vp::ui::prompt(g, at, kFooterY * s, s, v.back.c_str(), false, device, g_ps, g_back) - 26 * s;
     vp::ui::prompt(g, at, kFooterY * s, s, v.restore.c_str(), false, device, g_ps, g_restore, true);
@@ -398,7 +411,7 @@ void show(HWND game, const View& v, Device device) {
     else if (!mouseSince) mouseSince = GetTickCount64();
     else if (GetTickCount64() - mouseSince > 400) g_padInUse = false;
     if (g_padInUse && g_win.shown) SetCursor(nullptr);
-    bool ps = pad::playStation();
+    bool ps = lastPadIsPlayStation();
     if (ps != g_ps) { g_ps = ps; g_win.key.clear(); }
     if (!g_win.shown || g_win.x != x || g_win.y != y || g_win.w != w || g_win.h != h) {
         SetWindowPos(g_win.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);

@@ -1,5 +1,6 @@
 #include "shared/inputblock.h"
 #include <windows.h>
+#include <xinput.h>
 #include <atomic>
 #include <cstdint>
 #include <vector>
@@ -169,6 +170,126 @@ bool gameRead(uint32_t& buttons, float& lx, float& ly) {
 void onGameRead(void (*fn)()) { g_onRead = fn; }
 
 void press(unsigned buttons) { g_inject = buttons; }
+
+namespace {
+HHOOK g_msgHook;
+// Escape also reaches the game as a window message, which the input table above does not cover: while a panel of ours has the
+// input, the message is turned into a null one before the window sees it (the panel reads the key itself).
+LRESULT CALLBACK dropEscape(int code, WPARAM wParam, LPARAM lParam) {
+    MSG* m = reinterpret_cast<MSG*>(lParam);
+    if (code >= 0 && wParam == PM_REMOVE && keysBlocked()) {
+        bool esc = false;
+        if (m->message == WM_KEYDOWN || m->message == WM_KEYUP || m->message == WM_SYSKEYDOWN || m->message == WM_SYSKEYUP) esc = m->wParam == VK_ESCAPE;
+        else if (m->message == WM_INPUT) {   // Vodka reads the keyboard from raw input
+            RAWINPUT in;
+            UINT size = sizeof in;
+            esc = GetRawInputData(reinterpret_cast<HRAWINPUT>(m->lParam), RID_INPUT, &in, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
+                  in.header.dwType == RIM_TYPEKEYBOARD && in.data.keyboard.VKey == VK_ESCAPE;
+        }
+        if (esc) m->message = WM_NULL;
+    }
+    return CallNextHookEx(g_msgHook, code, wParam, lParam);
+}
+}  // namespace
+
+namespace {
+SHORT (WINAPI* g_asyncKey)(int);
+SHORT WINAPI asyncKey(int vk) { return vk == VK_ESCAPE && keysBlocked() ? 0 : g_asyncKey(vk); }
+
+DWORD (WINAPI* g_xinput)(DWORD, XINPUT_STATE*);
+WORD g_xHeld;   // like g_held, for the pad as XInput gives it
+// An Xbox pad is also read straight through XInput: the same hiding as padState's, so the game sees nothing of it while a panel is up.
+DWORD WINAPI xinputState(DWORD index, XINPUT_STATE* out) {
+    DWORD r = g_xinput(index, out);
+    if (r != ERROR_SUCCESS || !out) return r;
+    WORD real = out->Gamepad.wButtons;
+    WORD held = g_xHeld & real;
+    bool block = blockOn();
+    if (block) held |= real;
+    g_xHeld = held;
+    if (block) {
+        XINPUT_GAMEPAD zero{};
+        out->Gamepad = zero;
+    } else {
+        out->Gamepad.wButtons = real & ~held;
+        if (maskDown()) { out->Gamepad.wButtons &= ~XINPUT_GAMEPAD_DPAD_DOWN; if (out->Gamepad.sThumbLY < 0) out->Gamepad.sThumbLY = 0; }
+        if (maskUp()) { out->Gamepad.wButtons &= ~XINPUT_GAMEPAD_DPAD_UP; if (out->Gamepad.sThumbLY > 0) out->Gamepad.sThumbLY = 0; }
+    }
+    return r;
+}
+
+// Points the host's import of `real` at `mine` (only the host's own calls: this DLL's are not touched).
+bool hookImport(void* real, void* mine) {
+    if (!real) return false;
+    auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress) return false;
+    bool done = false;
+    for (auto d = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); d->Name; d++) {
+        auto thunk = reinterpret_cast<uintptr_t*>(base + d->FirstThunk);
+        for (; *thunk; thunk++) {
+            DWORD old;
+            if (*thunk != reinterpret_cast<uintptr_t>(real) || !VirtualProtect(thunk, sizeof *thunk, PAGE_READWRITE, &old)) continue;
+            *thunk = reinterpret_cast<uintptr_t>(mine);
+            VirtualProtect(thunk, sizeof *thunk, old, &old);
+            done = true;
+        }
+    }
+    return done;
+}
+
+// Vodka's own SDL reading of a pad (it imports these two): the same hiding again, button by button.
+bool (*g_sdlButton)(void*, int);
+int16_t (*g_sdlAxis)(void*, int);
+uint64_t g_sdlHeld;   // bit n: button n was pressed while a panel was up and has not been let go
+bool sdlButton(void* pad, int button) {
+    bool real = g_sdlButton(pad, button);
+    if (button < 0 || button > 63) return real;
+    uint64_t bit = 1ULL << button;
+    if (blockOn()) {
+        if (real) { g_sdlHeld |= bit; }
+        return false;
+    }
+    if (!real) g_sdlHeld &= ~bit;
+    return real && !(g_sdlHeld & bit);
+}
+int16_t sdlAxis(void* pad, int axis) { return blockOn() ? 0 : g_sdlAxis(pad, axis); }
+
+bool hookSdl() {
+    HMODULE m = GetModuleHandleW(L"SDL3.dll");
+    if (!m) return false;
+    g_sdlButton = reinterpret_cast<decltype(g_sdlButton)>(GetProcAddress(m, "SDL_GetGamepadButton"));
+    g_sdlAxis = reinterpret_cast<decltype(g_sdlAxis)>(GetProcAddress(m, "SDL_GetGamepadAxis"));
+    bool b = hookImport(reinterpret_cast<void*>(g_sdlButton), reinterpret_cast<void*>(&sdlButton));
+    return hookImport(reinterpret_cast<void*>(g_sdlAxis), reinterpret_cast<void*>(&sdlAxis)) || b;
+}
+
+bool hookAsyncKey() {
+    void* real = reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAsyncKeyState"));
+    g_asyncKey = reinterpret_cast<SHORT (WINAPI*)(int)>(real);
+    return hookImport(real, reinterpret_cast<void*>(&asyncKey));
+}
+
+bool hookXInput() {
+    HMODULE m = GetModuleHandleW(L"xinput1_4.dll");
+    void* real = m ? reinterpret_cast<void*>(GetProcAddress(m, "XInputGetState")) : nullptr;
+    g_xinput = reinterpret_cast<decltype(g_xinput)>(real);
+    return hookImport(real, reinterpret_cast<void*>(&xinputState));
+}
+}  // namespace
+
+void guardWindow(HWND window) {
+    if (g_msgHook || !window) return;
+    log("inputblock: Escape polling %s", hookAsyncKey() ? "guarded" : "not found in the host's imports");
+    log("inputblock: SDL %s", hookSdl() ? "guarded" : "not found in the host's imports");
+    log("inputblock: XInput %s", hookXInput() ? "guarded" : "not found in the host's imports");
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&dropEscape), &self);
+    g_msgHook = SetWindowsHookExW(WH_GETMESSAGE, dropEscape, self, GetWindowThreadProcessId(window, nullptr));
+    log("inputblock: Escape guard %s", g_msgHook ? "set" : "could not be set");
+}
+
 
 void maskMove(bool up, bool down) { g_maskUpOn = up; g_maskDownOn = down; }
 

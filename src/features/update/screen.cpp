@@ -17,7 +17,15 @@ using vp::layered::Win;
 
 namespace {
 // The save screen's layout at 1080p.
-constexpr double kListX = 70, kListY = 190, kListW = 944, kRowH = 64, kPanelX = 1142, kPanelW = 708, kFooterY = 1021, kFooterRight = 1842;
+// The columns across, in the 1920-unit layout; `g_c` holds them in units of the scale for the window being drawn (see layered::Frame), as
+// shares of the content's width.
+struct Cols { double listX, listW, panelX, panelW, footerRight; };
+constexpr Cols kRef = {70, 944, 1142, 708, 1842};
+constexpr double kListY = 190, kRowH = 64, kFooterY = 1021;
+Cols g_c = kRef;
+void fit(const vp::layered::Frame& f) {
+    g_c = {f.u(kRef.listX), f.uw(kRef.listW), f.u(kRef.panelX), f.uw(kRef.panelW), f.u(kRef.footerRight)};
+}
 constexpr size_t kMaxRows = 11;
 
 Win g_win;
@@ -103,21 +111,15 @@ void mist(Graphics& g, int w, int h, double strength) {
     g.FillRectangle(&m, 0, 0, w, h);
 }
 
-// One depth of palms, softened by the air in front of it: drawn on its own, blurred (shrunk by `blur` and stretched back, with `keep` of
-// the sharp picture left on top) and laid over what is behind.
-void palmLayer(Graphics& g, int w, int h, double s, int depth, int blur, float keep) {
+// One depth of palms, made fainter by the air in front of it: drawn on its own, sharp, and laid over what is behind with `opacity`.
+void palmLayer(Graphics& g, int w, int h, double s, int depth, float opacity) {
     Bitmap layer(w, h, PixelFormat32bppPARGB);
     {
         Graphics lg(&layer);
         lg.SetSmoothingMode(SmoothingModeAntiAlias);
         palms(lg, w, s, depth);
     }
-    if (blur > 1) {
-        Bitmap shrunk(max(1, w / blur), max(1, h / blur), PixelFormat32bppPARGB);
-        { Graphics gs(&shrunk); gs.SetInterpolationMode(InterpolationModeHighQualityBilinear); gs.DrawImage(&layer, Rect(0, 0, shrunk.GetWidth(), shrunk.GetHeight())); }
-        g.DrawImage(&shrunk, Rect(0, 0, w, h));
-    }
-    ColorMatrix k = {1, 0, 0, 0, 0,  0, 1, 0, 0, 0,  0, 0, 1, 0, 0,  0, 0, 0, blur > 1 ? keep : 1.0f, 0,  0, 0, 0, 0, 1};
+    ColorMatrix k = {1, 0, 0, 0, 0,  0, 1, 0, 0, 0,  0, 0, 1, 0, 0,  0, 0, 0, opacity, 0,  0, 0, 0, 0, 1};
     ImageAttributes attr;
     attr.SetColorMatrix(&k);
     g.DrawImage(&layer, Rect(0, 0, w, h), 0, 0, w, h, UnitPixel, &attr);
@@ -125,7 +127,7 @@ void palmLayer(Graphics& g, int w, int h, double s, int depth, int blur, float k
 
 // The sky is the same every time, so it is drawn once per window size and only copied afterwards: drawing it takes a few hundred
 // milliseconds, far too long to repeat on every change of the page. The landscape is in layers and the mist falls between them, so the
-// farther a palm is the more of the mist lies over it and the softer it is: the far ones dissolve, the near ones stay almost sharp.
+// farther a palm is the fainter it is and the more of the mist lies over it: the far ones dissolve, the near ones stay solid. Every palm is drawn sharp.
 Bitmap* skyFor(int w, int h, double s) {
     static Bitmap* cached;
     if (cached && (int)cached->GetWidth() == w && (int)cached->GetHeight() == h) return cached;
@@ -135,11 +137,11 @@ Bitmap* skyFor(int w, int h, double s) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     sky(g, w, h);
-    palmLayer(g, w, h, s, 0, 5, 0.3f);
+    palmLayer(g, w, h, s, 0, 0.45f);
     mist(g, w, h, 1.0);
-    palmLayer(g, w, h, s, 1, 3, 0.6f);
+    palmLayer(g, w, h, s, 1, 0.75f);
     mist(g, w, h, 0.5);
-    palmLayer(g, w, h, s, 2, 2, 0.8f);
+    palmLayer(g, w, h, s, 2, 1.0f);
     mist(g, w, h, 0.2);
     // Soft plum veils keep the white text readable on the bright parts of the sky: darker toward the bottom and over the list.
     LinearGradientBrush bottom(Point(0, 0), Point(0, h), Color(0, 38, 12, 58), Color(95, 38, 12, 58));
@@ -221,8 +223,13 @@ void languageTabs(Graphics& g, double s, double x0, double right, double cy, con
         w = max(w, box.Width + 2 * pad2);
     }
     double room = right - 40 * s - 12 * s - ax;
-    w = min(w, (room - 2 * sliver - 2 * gap) / 3);   // a narrow window gets narrower tabs
-    double ar = ax + 2 * sliver + 3 * w + 2 * gap;
+    // The tabs keep the width their longest name needs. A narrow window shows fewer of them (three, else the selected one alone with a
+    // sliver of its neighbours, else the selected one alone), and clips the one tab only when even that is wider than the room.
+    int whole = 3;
+    if (2 * sliver + 3 * w + 2 * gap > room) whole = 1;
+    if (2 * sliver + w > room) sliver = 0;
+    w = min(w, room - 2 * sliver);
+    double ar = ax + 2 * sliver + whole * w + (whole - 1) * gap;
 
     // A carousel: the selected tab is always the middle one, with the one before and the one after whole and a sliver of the next on
     // each side; after the last comes the first again. `pos` is the unwrapped index in the middle, eased towards `target`.
@@ -247,7 +254,7 @@ void languageTabs(Graphics& g, double s, double x0, double right, double cy, con
     label.SetFormatFlags(StringFormatFlagsNoWrap);
     double y = cy - th / 2;
     for (int idx = (int)floor(pos) - 2; idx <= (int)floor(pos) + 3; idx++) {
-        double x = ax + sliver + (idx - pos + 1) * (w + gap);   // the middle tab (idx == pos) comes after the left sliver and one whole tab
+        double x = ax + sliver + (idx - pos + whole / 2) * (w + gap);   // the selected tab (idx == pos) comes after the left sliver and the whole tabs before it
         if (x + w < ax || x > ar) continue;
         int lang = ((idx % n) + n) % n;
         double on = max(0.0, 1 - fabs(idx - pos));   // 1 on the selected tab, fading out over a tab's distance
@@ -336,6 +343,7 @@ void notes(Graphics& g, double s, double px, double top, double pw, double botto
 
 void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature::screen::View& v, vp::Device device) {
     using vp::update_feature::screen::Tone;
+    fit(vp::layered::frameOf(w, h, s));
     Graphics g(&bmp);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAlias);
@@ -355,14 +363,14 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
 
     // The title: a grey line, then a large white one.
     Font prefixFont(&head, S(38), FontStyleRegular, UnitPixel), titleFont(&head, S(46), FontStyleRegular, UnitPixel);
-    g.DrawString(upper(v.prefix).c_str(), -1, &prefixFont, RectF(S(kListX + 2), S(36), S(900), S(52)), &left, &grey);
-    g.DrawString(upper(v.title).c_str(), -1, &titleFont, RectF(S(kListX + 2), S(82), S(1100), S(56)), &left, &white);
+    g.DrawString(upper(v.prefix).c_str(), -1, &prefixFont, RectF(S(g_c.listX + 2), S(36), S(900), S(52)), &left, &grey);
+    g.DrawString(upper(v.title).c_str(), -1, &titleFont, RectF(S(g_c.listX + 2), S(82), S(1100), S(56)), &left, &white);
 
     // The list. The selected row is the game's white bar fading to lilac; the others have a thin rule under them.
     Font rowFont(&seg, S(26), FontStyleRegular, UnitPixel);
     g_rows.clear();
     for (size_t i = 0; i < v.rows.size() && i < kMaxRows; i++) {
-        double y = kListY + kRowH * i, x = kListX, rw = kListW, rh = kRowH;
+        double y = kListY + kRowH * i, x = g_c.listX, rw = g_c.listW, rh = kRowH;
         const vp::update_feature::screen::Row& row = v.rows[i];
         bool on = (int)i == v.selected, working = row.tone == Tone::Working;
         double ix = x + rw - 34, iy = y + rh / 2;
@@ -398,7 +406,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
 
     // The details of the selected entry: its name with the pink rule under it, then its lines.
     Font detailHead(&head, S(40), FontStyleRegular, UnitPixel), body(&seg, S(25), FontStyleRegular, UnitPixel), bold(&seg, S(25), FontStyleBold, UnitPixel);
-    double px = kPanelX, pw = kPanelW;
+    double px = g_c.panelX, pw = g_c.panelW;
     g.DrawString(upper(v.detailTitle).c_str(), -1, &detailHead, RectF(S(px), S(kListY - 2), S(pw), S(56)), &left, &white);
     LinearGradientBrush rule(PointF(S(px), 0), PointF(S(px + pw), 0), Color(255, 255, 95, 168), Color(0, 255, 95, 168));
     g.FillRectangle(&rule, S(px), S(kListY + 54), S(pw), (REAL)max(2.0, 2 * s));
@@ -412,6 +420,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
         ly += 36;
     }
     notes(g, s, px, ly + 24, pw, kFooterY - 80, v);
+    double footerRight = g_c.footerRight;
     // The result as a notification at the top right: a dark plate with a round icon (a check, or a cross when nothing was installed).
     if (!v.message.empty()) {
         bool done = false;
@@ -419,7 +428,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
         Font msgFont(&seg, S(23), FontStyleBold, UnitPixel);
         RectF box;
         g.MeasureString(v.message.c_str(), -1, &msgFont, PointF(0, 0), StringFormat::GenericTypographic(), &box);
-        double th = 52, tw = 18 + 30 + 14 + box.Width / s + 34, tx = kFooterRight - tw, ty = 40;
+        double th = 52, tw = 18 + 30 + 14 + box.Width / s + 34, tx = footerRight - tw, ty = 40;
         GraphicsPath plate;
         roundRect(plate, tx * s, ty * s, tw * s, th * s, 10 * s);
         // Frosted glass: what is behind the plate, blurred (shrunk and stretched back), under the plum tint.
@@ -443,12 +452,12 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
     }
 
     // The prompts, the back one at the far right as in the game's screens.
-    double at = kFooterRight * s;
+    double at = footerRight * s;
     g_yes = g_no = g_extra = RECT{};
     if (v.no) at = vp::ui::prompt(g, at, kFooterY * s, s, v.no, false, device, g_ps, g_no) - 26 * s;
     if (v.yes) at = vp::ui::prompt(g, at, kFooterY * s, s, v.yes, true, device, g_ps, g_yes) - 26 * s;
     if (v.extra) at = vp::ui::prompt(g, at, kFooterY * s, s, v.extra, false, device, g_ps, g_extra, true) - 26 * s;
-    languageTabs(g, s, kListX * s, min(at - 20 * s, (kListX + 1000) * s), kFooterY * s, v, device);
+    languageTabs(g, s, g_c.listX * s, min(at - 20 * s, (g_c.listX + g_c.listW + 56) * s), kFooterY * s, v, device);
 }
 }  // namespace
 
@@ -480,7 +489,7 @@ void show(HWND game, const View& v, Device device) {
     else if (!mouseSince) mouseSince = GetTickCount64();
     else if (GetTickCount64() - mouseSince > 400) g_padInUse = false;
     if (g_padInUse && g_win.shown) SetCursor(nullptr);
-    bool ps = pad::playStation();
+    bool ps = lastPadIsPlayStation();
     if (ps != g_ps) { g_ps = ps; g_win.key.clear(); }
     if (!g_win.shown || g_win.x != x || g_win.y != y || g_win.w != w || g_win.h != h) {
         SetWindowPos(g_win.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);

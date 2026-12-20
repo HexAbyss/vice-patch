@@ -41,6 +41,7 @@ std::unordered_set<wchar_t> g_first16;
 bool g_first8[256];
 std::atomic<int> g_state;   // 0 not started, 1 running, 2 answered, 3 searched without an answer
 std::atomic<const wchar_t*> g_result{nullptr};
+std::atomic<bool> g_viaText{false};
 
 bool copyMem(void* dst, uintptr_t src, size_t n) {
     return game::copy(dst, src, n);
@@ -61,9 +62,10 @@ void buildNeedles() {
 }
 
 DWORD WINAPI search(void*) {
+    ULONGLONG began = GetTickCount64();
     uintptr_t base = game::base();
     uintptr_t comp = game::hudComponent(0x01c46ad2);
-    if (!base || !comp) { g_state = 3; return 0; }
+    if (!base || !comp) { log("gamelang: the pause menu's component is not there yet"); g_state = 3; return 0; }
     uintptr_t end = base + reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew)->OptionalHeader.SizeOfImage;
     if (g_needles.empty()) buildNeedles();
     int score[kLocales] = {};
@@ -99,8 +101,9 @@ DWORD WINAPI search(void*) {
     for (int l = 0; l < kLocales; l++)
         if (score[l] > 0 && (best < 0 || score[l] > score[best])) best = l;
     if (best < 0) { log("gamelang: no pause menu text found among %zu objects", order.size()); g_state = 3; return 0; }
+    if (g_viaText) return 0;   // the menu's own text already answered, and is the better source
     const wchar_t* before = g_result;
-    log("gamelang: the game shows %ls (%d matches among %zu objects)%s", kWords[best].locale, score[best], order.size(),
+    log("gamelang: the game shows %ls (%d matches among %zu objects, %llu ms)%s", kWords[best].locale, score[best], order.size(), static_cast<unsigned long long>(GetTickCount64() - began),
         before && before != kWords[best].locale ? ", the language changed" : "");
     g_result = kWords[best].locale;
     g_state = 2;
@@ -108,11 +111,28 @@ DWORD WINAPI search(void*) {
 }
 }  // namespace
 
+void fromText(const char* settings) {
+    if (!settings) return;
+    wchar_t wide[96];
+    if (!MultiByteToWideChar(CP_UTF8, 0, settings, -1, wide, 96)) return;
+    for (const Words& w : kWords)
+        for (const wchar_t* word : w.settings)
+            if (!wcscmp(wide, word)) {
+                if (g_result != w.locale) log("gamelang: the game's word for Settings is \"%ls\": %ls%s", wide, w.locale, g_result ? ", the language changed" : "");
+                g_result = w.locale;
+                g_state = 2;
+                g_viaText = true;
+                return;
+            }
+}
+
 void start() {
+    if (g_viaText) return;   // the menu's own text answers; no memory search
     if (g_state.exchange(1) == 1) return;   // a search is already running
     HANDLE t = CreateThread(nullptr, 0, search, nullptr, 0, nullptr);
     if (t) CloseHandle(t); else g_state = 3;
 }
 
 const wchar_t* detected() { return g_result; }
+bool failed() { return g_state == 3; }
 }  // namespace vp::gamelang

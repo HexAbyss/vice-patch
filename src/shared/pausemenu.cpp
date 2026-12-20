@@ -22,6 +22,7 @@ constexpr uint32_t kHudPauseMenu = 0x01c46ad2;
 constexpr uintptr_t kRefreshState = 0x669ef0;
 constexpr uintptr_t kRowWidget = 0x06310470, kHighlight = 0x061a0f90, kContent = 0x0619dba0, kSprite = 0x061a2c90;
 constexpr uintptr_t kChildrenCount = 0x16c, kChildren = 0x170;
+constexpr int kMaxRows = 10;   // the game's six and up to four of ours
 
 struct Job { uint64_t widget; uint32_t key; };
 Job g_jobs[24], g_saved[24];
@@ -267,5 +268,42 @@ void restore() {
     int n = g_savedCount;
     g_savedCount = 0;
     run(n, true);
+}
+
+// The selected row applies one style key to its highlight child, the other rows apply another. This still works
+// when the game's tonemapping no longer leaves the selection bar bright enough for a screen-pixel probe. The list has the game's six
+// rows, and the rows of ours after them when the game was given some (shared/pausehook.cpp).
+int selectedRow() {
+    if (!setup()) return -1;
+    uintptr_t list = resolve();
+    int32_t count = 0;
+    uint64_t rows = 0;
+    if (!list || !peek(list + kChildrenCount, count) || count < 6 || !peek(list + kChildren, rows)) return -1;
+    uint32_t key[kMaxRows] = {};
+    int n = 0;
+    for (; n < kMaxRows && n < count; n++) {
+        uint64_t row = 0, kids = 0, first = 0, rowTbl = 0, firstTbl = 0;
+        int32_t kidCount = 0;
+        if (!peek(rows + n * 8, row) || !plausible(row) || !peek(row, rowTbl) || rowTbl != g_base + kRowWidget) {
+            if (n < 6) return -1;
+            break;   // the hidden panel that follows the rows
+        }
+        if (!peek(row + kChildrenCount, kidCount) || kidCount < 1 || !peek(row + kChildren, kids) || !plausible(kids) ||
+            !peek(kids, first) || !plausible(first) || !peek(first, firstTbl) || firstTbl != g_base + kHighlight ||
+            !peek(first + 0x12c, key[n]))
+            return -1;
+    }
+    int selected = -1;
+    for (int i = 0; i < n; i++) {
+        int same = 0;
+        for (int j = 0; j < n; j++) same += key[i] == key[j];
+        if (same == 1) {
+            if (selected >= 0) return -1;   // two odd keys: the menu is between states
+            selected = i;
+        } else if (same != n - 1) {
+            return -1;                     // e.g. the selection key is being applied to a new row already
+        }
+    }
+    return selected;
 }
 }  // namespace vp::pausemenu

@@ -2,6 +2,7 @@
 #include "shared/settings.h"
 #include <windows.h>
 #include <atomic>
+#include <cstring>
 #include <ctime>
 #include <mutex>
 #include "crypto.h"
@@ -29,6 +30,10 @@ std::atomic<bool> g_checked{false};   // the leader's check is over, with or wit
 std::mutex g_lock;           // guards g_pending and g_outcomes
 std::vector<Pending> g_pending;
 std::vector<Outcome> g_outcomes;
+
+// The mod's own manifest, fetched ahead by prefetch() while the game is still loading, so the check has nothing to wait for.
+struct Ahead { Entry mod; std::atomic<bool> done{false}; bool answered = false, newer = false; Pending pending; };
+Ahead* g_ahead;   // set once by prefetch(); lives for the rest of the process
 
 bool safeRepo(const std::string& r) {
     size_t slash = r.find('/');
@@ -73,8 +78,9 @@ Notes readNotes(const Json& j) {
     return out;
 }
 
-// The latest release's signed manifest for one mod. Returns whether it holds a newer version, with everything checked.
-bool fetch(const Entry& e, Pending& out) {
+// The latest release's signed manifest for one mod. Returns whether it holds a newer version, with everything checked. `answered`, if given,
+// says whether a manifest with a valid signature came back at all (a false return may be only a missing network).
+bool fetch(const Entry& e, Pending& out, bool* answered = nullptr) {
     std::string repo = e.repo;
     if (!safeRepo(repo)) { log("update: %s has no usable repository", e.name); return false; }
     std::wstring base = L"https://github.com/" + wide(repo) + L"/releases/latest/download/update.json";
@@ -84,6 +90,7 @@ bool fetch(const Entry& e, Pending& out) {
         return false;
     }
     if (!verifySignature(e.key, manifest.data(), manifest.size(), sig.data())) { log("update: %s: the manifest's signature is not valid, ignored", e.name); return false; }
+    if (answered) *answered = true;
     Json doc;
     if (!parseJson(std::string(manifest.begin(), manifest.end()), doc)) { log("update: %s: the manifest is not valid JSON", e.name); return false; }
     const Json *name = doc.get("name"), *version = doc.get("version"), *tag = doc.get("tag"), *files = doc.get("files");
@@ -105,6 +112,16 @@ bool fetch(const Entry& e, Pending& out) {
         p.files.push_back({n->str, a->str, h->str, (size_t)z->num});
     }
     out = p;
+    return true;
+}
+
+// What fetch() found for this mod if prefetch() was asked for it, waiting for the answer if it is still on its way; false if it was not.
+bool fetchedAhead(const Entry& e, Pending& out, bool& newer) {
+    if (!g_ahead || strcmp(g_ahead->mod.repo, e.repo) || strcmp(g_ahead->mod.version, e.version)) return false;
+    for (int i = 0; i < 1000 && !g_ahead->done; i++) Sleep(20);   // the host stops waiting for the check after 15 s anyway
+    if (!g_ahead->done || !g_ahead->answered) return false;   // no answer: the check asks again, the network may be up by now
+    newer = g_ahead->newer;
+    if (newer) out = g_ahead->pending;
     return true;
 }
 
@@ -131,7 +148,9 @@ DWORD WINAPI checkThread(void*) {
         if (exists(std::wstring(mods[i].dir) + kOffSwitch)) { log("update: %s: checks are off (%ls is in the folder)", mods[i].name, kOffSwitch); continue; }
         if (laterOf(mods[i]) > (long long)time(nullptr)) continue;
         Pending p;
-        if (fetch(mods[i], p)) { log("update: %s %s is out (this is %s)", p.mod.name, p.version.c_str(), p.mod.version); found.push_back(p); }
+        bool newer;
+        if (!fetchedAhead(mods[i], p, newer)) newer = fetch(mods[i], p);
+        if (newer) { log("update: %s %s is out (this is %s)", p.mod.name, p.version.c_str(), p.mod.version); found.push_back(p); }
     }
     { std::lock_guard<std::mutex> guard(g_lock); g_pending = found; }
     g_state = found.empty() ? State::Idle : State::Ready;
@@ -191,14 +210,37 @@ void run(LPTHREAD_START_ROUTINE fn, State during) {
 }
 }  // namespace
 
-void start(const Mod& mod) {
-    removeLeftovers(mod.dir, mod.files);
+static Entry entryOf(const Mod& mod) {
     Entry e{};
     strncpy_s(e.name, mod.name, _TRUNCATE);
     strncpy_s(e.repo, mod.repo, _TRUNCATE);
     strncpy_s(e.version, mod.version, _TRUNCATE);
     wcsncpy_s(e.dir, mod.dir.c_str(), _TRUNCATE);
     memcpy(e.key, mod.key, 64);
+    return e;
+}
+
+static DWORD WINAPI aheadThread(void*) {
+    ULONGLONG began = GetTickCount64();
+    g_ahead->newer = fetch(g_ahead->mod, g_ahead->pending, &g_ahead->answered);
+    log("update: the latest release was read ahead in %llu ms (%s)", GetTickCount64() - began, g_ahead->answered ? "answered" : "no answer");
+    g_ahead->done = true;
+    return 0;
+}
+
+void prefetch(const Mod& mod) {
+#ifndef VP_UPDATE_FAKE
+    if (g_ahead) return;
+    g_ahead = new Ahead;
+    g_ahead->mod = entryOf(mod);
+    HANDLE t = CreateThread(nullptr, 0, aheadThread, nullptr, 0, nullptr);
+    if (t) CloseHandle(t); else g_ahead->done = true;
+#endif
+}
+
+void start(const Mod& mod) {
+    removeLeftovers(mod.dir, mod.files);
+    Entry e = entryOf(mod);
     int role = registerMod(e);
     log("update: %s %s registered, %s", mod.name, mod.version, role == 1 ? "this one checks for updates" : role == 0 ? "another mod checks for updates" : "no shared block, no updates");
     if (role == 1) { g_leader = true; run(checkThread, State::Checking); }

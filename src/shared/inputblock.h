@@ -1,6 +1,7 @@
 // Keeps pad and keyboard input from the game while one of our own panels has it. The game reads its input through
 // Vodka's GameInput objects, so this swaps three entries in the table those objects share (see inputblock.cpp).
 #pragma once
+#include <windows.h>
 #include <cstdint>
 
 namespace vp::inputblock {
@@ -17,5 +18,6 @@ void press(unsigned buttons);   // adds these pad buttons (Vodka's bits, A is 0x
 void release();          // ends set(true) at once, so what is held reaches the game as a fresh press
 void heartbeat();      // the loop calls this every tick; if it stops for a moment (a stall), the block lifts itself
 void hold(bool on);    // a screen or question is up: no input reaches the game until every hold(true) has a hold(false); release() does not end it
+void guardWindow(HWND window);   // once the window is known: Escape does not reach the game as a message while a panel of ours has the input
 void set(bool on);     // while on, the game sees no pad and no keyboard input
 }

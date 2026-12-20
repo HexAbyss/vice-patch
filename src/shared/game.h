@@ -8,6 +8,7 @@ struct State {
     uint8_t frontend, userPause, menuPause, sysPause;
     uint32_t extraPause;
     uint8_t hudPause, hudShop;   // the HUD components of the pause menu and the shop menu show
+    uint8_t hudTitle;            // the HUD component that shows from the game's opening until the button is pressed at the title screen
 };
 uintptr_t base();           // the game image, 0 until attach() works
 bool attach();               // finds the game image and checks it is the supported build; call until true
