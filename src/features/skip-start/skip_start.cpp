@@ -46,7 +46,7 @@ void tick(const Context& c) {
     log("skip-start: pressing %s (try %d)", pad ? "A on the pad" : "Shift", g_tries);
     if (pad) {
         // Vodka never sees the A added here, so it would keep the prompts of the title screen: say which pad this is.
-        lastinput::note(pad::playStation() ? lastinput::PlayStationPad : lastinput::Pad);
+        lastinput::note(lastPadIsPlayStation() ? lastinput::PlayStationPad : lastinput::Pad);
         inputblock::install();
         inputblock::press(kPadA);
         g_padUntil = c.now + kPadHoldMs;

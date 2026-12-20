@@ -411,7 +411,7 @@ void show(HWND game, const View& v, Device device) {
     else if (!mouseSince) mouseSince = GetTickCount64();
     else if (GetTickCount64() - mouseSince > 400) g_padInUse = false;
     if (g_padInUse && g_win.shown) SetCursor(nullptr);
-    bool ps = pad::playStation();
+    bool ps = lastPadIsPlayStation();
     if (ps != g_ps) { g_ps = ps; g_win.key.clear(); }
     if (!g_win.shown || g_win.x != x || g_win.y != y || g_win.w != w || g_win.h != h) {
         SetWindowPos(g_win.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);

@@ -118,7 +118,7 @@ Answer poll(HWND game, Device device) {
     double s;
     if (layered::place(game, 0, kPanelY, 0, 0, true, x, y, w, h, s)) {
         g_padInUse = device == Device::Pad;
-        bool ps = pad::playStation();
+        bool ps = lastPadIsPlayStation();
         if (ps != g_ps) { g_ps = ps; g_dlg.key.clear(); }
         if (!g_dlg.shown || g_dlg.x != x || g_dlg.y != y || g_dlg.w != w || g_dlg.h != h) {
             SetWindowPos(g_dlg.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
