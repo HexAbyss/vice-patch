@@ -8,7 +8,7 @@ constexpr uint8_t kPrologue[8] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53
 constexpr uintptr_t kFrontend = 0x09848c01, kUserPause = 0x0abbe2e0, kMenuPause = 0x0abbe2e1, kSysPause = 0x07446278,
                     kExtraPause = 0x07453ed0;
 constexpr uintptr_t kHudManager = 0x0999abd8, kHudStateVfn = 0x04df8430;
-constexpr uint32_t kHudPauseMenu = 0x01c46ad2, kHudShopMenu = 0x4ce02008;   // joaat hashes of the HUD components
+constexpr uint32_t kHudPauseMenu = 0x01c46ad2, kHudShopMenu = 0x4ce02008, kHudTitle = 0xbaab6434;   // joaat hashes of the HUD components
 uintptr_t g_base;
 
 template <class T> bool peek(uintptr_t addr, T& out) {
@@ -143,6 +143,7 @@ bool read(State& s) {
         return false;
     s.hudPause = hudShows(kHudPauseMenu);
     s.hudShop = hudShows(kHudShopMenu);
+    s.hudTitle = hudShows(kHudTitle);
     return true;
 }
 

@@ -9,13 +9,12 @@
 
 namespace vp::skip_start {
 namespace {
-constexpr ULONGLONG kFlatMs = 1000;            // how long the screen must have been flat before the key is sent
-constexpr ULONGLONG kRetryMs = 1500;           // the game may not be listening yet: the key is sent again after this
-constexpr int kMaxTries = 12;
+constexpr ULONGLONG kRetryMs = 1500;           // the game takes the key only once its opening is over (about 7 s): it is sent again after this
+constexpr int kMaxTries = 40;
 constexpr ULONGLONG kPadHoldMs = 150;          // how long the pad's A is held
 constexpr unsigned kPadA = 0x4;                // A in the bits of Vodka's pad state
 
-ULONGLONG g_flatSince, g_lastTry, g_padUntil;
+ULONGLONG g_upSince, g_lastTry, g_padUntil;
 int g_tries;
 
 // The "Player" prompt of that screen is the Shift key, so Shift is pressed.
@@ -39,9 +38,9 @@ void tick(const Context& c) {
     if (g_padUntil && c.now >= g_padUntil) { inputblock::press(0); g_padUntil = 0; }
     bool up = gamestart::titleUp();
     hidePointer(up);   // the pointer has no use on this screen, whatever the input
-    if (!up || g_tries >= kMaxTries) { g_flatSince = 0; return; }
-    if (!g_flatSince) { g_flatSince = c.now; log("skip-start: the title screen is up"); }
-    if (c.now - g_flatSince < kFlatMs || c.now - g_lastTry < kRetryMs) return;
+    if (!up || g_tries >= kMaxTries) { g_upSince = 0; return; }
+    if (!g_upSince) { g_upSince = c.now; log("skip-start: the title screen is up"); }
+    if (c.now - g_lastTry < kRetryMs) return;
     g_lastTry = c.now;
     g_tries++;
     bool pad = pad::connected();

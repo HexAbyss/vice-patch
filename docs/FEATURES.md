@@ -30,7 +30,7 @@ Details: [src/features/exit-game/README.md](../src/features/exit-game/README.md)
 
 ## Skip start
 
-The game opens on a flat dark screen and waits for a button. The patch recognises it and presses the button for you, with the pad first and Shift as a fallback. After the skip, the game shows the button prompts of the device you have (PlayStation or Xbox pad).
+The game opens on a dark screen and waits for a button. The patch knows from the game's memory that this opening is on, and presses the button for you, with the pad first and Shift as a fallback. After the skip, the game shows the button prompts of the device you have (PlayStation or Xbox pad).
 
 ![The title screen that is skipped](images/title-screen.png)
 

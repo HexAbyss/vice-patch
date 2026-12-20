@@ -71,8 +71,8 @@ DWORD WINAPI run(LPVOID) {
         memset(&s, 0, sizeof s);   // padding included, so the comparison below sees only real changes
         if (!game::read(s)) continue;
         if (memcmp(&s, &last, sizeof s)) {
-            vp::log("frontend=%u userPause=%u menuPause=%u sysPause=%u extraPause=%u hudPause=%u hudShop=%u -> pause menu %s", s.frontend,
-                    s.userPause, s.menuPause, s.sysPause, s.extraPause, s.hudPause, s.hudShop, game::pauseMenuOpen(s) ? "open" : "closed");
+            vp::log("frontend=%u userPause=%u menuPause=%u sysPause=%u extraPause=%u hudPause=%u hudShop=%u hudTitle=%u -> pause menu %s", s.frontend,
+                    s.userPause, s.menuPause, s.sysPause, s.extraPause, s.hudPause, s.hudShop, s.hudTitle, game::pauseMenuOpen(s) ? "open" : "closed");
             last = s;
         }
 
