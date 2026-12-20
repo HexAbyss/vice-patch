@@ -17,6 +17,7 @@ using vp::layered::Win;
 
 namespace {
 // The save screen's layout at 1080p.
+constexpr double kRefW = 1920;   // the width of the layout the numbers below are drawn for
 constexpr double kListX = 70, kListY = 190, kListW = 944, kRowH = 64, kPanelX = 1142, kPanelW = 708, kFooterY = 1021, kFooterRight = 1842;
 constexpr size_t kMaxRows = 11;
 
@@ -412,6 +413,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
         ly += 36;
     }
     notes(g, s, px, ly + 24, pw, kFooterY - 80, v);
+    double footerRight = w / s - (kRefW - kFooterRight);   // the right edge's margin kept on any width
     // The result as a notification at the top right: a dark plate with a round icon (a check, or a cross when nothing was installed).
     if (!v.message.empty()) {
         bool done = false;
@@ -419,7 +421,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
         Font msgFont(&seg, S(23), FontStyleBold, UnitPixel);
         RectF box;
         g.MeasureString(v.message.c_str(), -1, &msgFont, PointF(0, 0), StringFormat::GenericTypographic(), &box);
-        double th = 52, tw = 18 + 30 + 14 + box.Width / s + 34, tx = kFooterRight - tw, ty = 40;
+        double th = 52, tw = 18 + 30 + 14 + box.Width / s + 34, tx = footerRight - tw, ty = 40;
         GraphicsPath plate;
         roundRect(plate, tx * s, ty * s, tw * s, th * s, 10 * s);
         // Frosted glass: what is behind the plate, blurred (shrunk and stretched back), under the plum tint.
@@ -443,7 +445,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
     }
 
     // The prompts, the back one at the far right as in the game's screens.
-    double at = kFooterRight * s;
+    double at = footerRight * s;
     g_yes = g_no = g_extra = RECT{};
     if (v.no) at = vp::ui::prompt(g, at, kFooterY * s, s, v.no, false, device, g_ps, g_no) - 26 * s;
     if (v.yes) at = vp::ui::prompt(g, at, kFooterY * s, s, v.yes, true, device, g_ps, g_yes) - 26 * s;
