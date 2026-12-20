@@ -62,9 +62,11 @@ bool acceptOnOurRow() {
 void nativeTexts(const strings::Text& text) {
     static const strings::Text* shown;
     if (shown == &text) return;
+    bool changed = shown != nullptr;
     shown = &text;
     texthook::set(0, L"Mods");
     texthook::set(1, text.row);
+    if (changed && pausemenu::alive()) pausehook::refreshLabels();   // the menu is up in the old language: its rows ask again
 }
 
 void nativeSetup(const Context& c) {
@@ -156,7 +158,10 @@ void openQuestion(const strings::Text& text) {
 void tickNative(const Context& c) {
     if (mods_menu::isOpen()) return;   // the Mods page has the screen and the input
     if (!g_openedAt) g_openedAt = c.now;
-    if (!g_asked) { g_asked = true; gamelang::start(); }
+    // The language is read once per opening of the menu; if the game's text was not there yet, again a moment later.
+    static ULONGLONG retryAt;
+    if (!g_asked) { g_asked = true; retryAt = c.now + 1000; gamelang::start(); }
+    else if (gamelang::failed() && c.now >= retryAt) { retryAt = c.now + 1000; gamelang::start(); }
     const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
     int row = g_activate.exchange(-1);
     if (g_dialog) {
@@ -169,6 +174,7 @@ void tickNative(const Context& c) {
 }
 
 void tick(const Context& c) {
+    gamelang::fromText(texthook::settingsText());   // the game's own word for Settings, as the menu was drawn
     if (g_closeAt && c.now > g_closeAt) {
         log("exit-game: the game did not close, ending the process");
         ExitProcess(0);
