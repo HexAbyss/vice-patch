@@ -16,6 +16,7 @@ using vp::mods_menu::page::Click;
 
 namespace {
 // The Settings page's layout at 1080p.
+constexpr double kRefW = 1920;   // the width of the layout the numbers below are drawn for
 constexpr double kLeft = 42, kListW = 936, kRowH = 68.4, kPanelX = 1170, kPanelW = 700, kFooterY = 1031, kFooterRight = 1870;
 constexpr double kTabsRight = 999;   // the tabs end here at most; the right cap is 15 px after, as far from them as the left cap is from the first
 constexpr double kTrackX = 680, kTrackW = 182, kValueX = 915;   // a slider
@@ -363,7 +364,7 @@ void renderPage(Bitmap& bmp, int w, int h, double s, const vp::mods_menu::page::
     g.DrawString(v.detailText.c_str(), -1, &text, RectF(S(kPanelX), S(268), S(kPanelW), S(300)), nullptr, &body);
 
     // The prompts, the back one at the rightAlign right as in the game's screens.
-    double at = kFooterRight * s;
+    double at = w - (kRefW - kFooterRight) * s;   // the same margin from the window's right edge, on any width
     g_restore = g_back = RECT{};
     at = vp::ui::prompt(g, at, kFooterY * s, s, v.back.c_str(), false, device, g_ps, g_back) - 26 * s;
     vp::ui::prompt(g, at, kFooterY * s, s, v.restore.c_str(), false, device, g_ps, g_restore, true);
