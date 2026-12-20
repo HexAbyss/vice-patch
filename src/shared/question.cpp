@@ -49,6 +49,7 @@ void renderDialog(Bitmap& bmp, int w, int h, double s, Device device) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAlias);
     g.Clear(Color(255, 31, 31, 45));
+    double sx = w / 1920.0;   // the game stretches this panel across the window, so its margins and widths follow the window's width
     Pen line(Color(255, 78, 70, 96), (REAL)std::max(1.0, s));
     g.DrawLine(&line, 0, 0, w, 0);
 
@@ -60,17 +61,17 @@ void renderDialog(Bitmap& bmp, int w, int h, double s, Device device) {
     StringFormat left;
     left.SetLineAlignment(StringAlignmentCenter);
     left.SetFormatFlags(StringFormatFlagsNoWrap);
-    g.DrawString(title.c_str(), -1, &head, RectF((REAL)(67 * s), (REAL)(61 * s), (REAL)(w - 134 * s), (REAL)(80 * s)), &left, &white);
-    LinearGradientBrush rule(PointF((REAL)(66 * s), 0), PointF((REAL)(720 * s), 0), Color(255, 240, 110, 160), Color(0, 240, 110, 160));
-    g.FillRectangle(&rule, (REAL)(66 * s), (REAL)(144 * s), (REAL)(654 * s), (REAL)(std::max(2.0, 2 * s)));
+    g.DrawString(title.c_str(), -1, &head, RectF((REAL)(67 * sx), (REAL)(61 * s), (REAL)(w - 134 * sx), (REAL)(80 * s)), &left, &white);
+    LinearGradientBrush rule(PointF((REAL)(66 * sx), 0), PointF((REAL)(720 * sx), 0), Color(255, 240, 110, 160), Color(0, 240, 110, 160));
+    g.FillRectangle(&rule, (REAL)(66 * sx), (REAL)(144 * s), (REAL)(654 * sx), (REAL)(std::max(2.0, 2 * s)));
 
     FontFamily body(L"Segoe UI");
     Font bodyFont(&body, (REAL)(27 * s), FontStyleRegular, UnitPixel);
     SolidBrush text(Color(255, 236, 236, 242));
-    g.DrawString(g_body.c_str(), -1, &bodyFont, RectF((REAL)(67 * s), (REAL)(170 * s), (REAL)(std::min(w - 134 * s, 940 * s)), (REAL)(110 * s)), nullptr, &text);
+    g.DrawString(g_body.c_str(), -1, &bodyFont, RectF((REAL)(67 * sx), (REAL)(170 * s), (REAL)(std::min(w - 134 * sx, 940 * sx)), (REAL)(110 * s)), nullptr, &text);
 
     // The bottom bar: "yes" then "no", at the right as in the game's other questions.
-    double cy = (1031 - kPanelY) * s, right = w - 49 * s;
+    double cy = (1031 - kPanelY) * s, right = w - 49 * sx;
     double at = right;
     g_yes = g_no = RECT{};
     if (g_hasNo) at = vp::ui::prompt(g, at, cy, s, g_noText.c_str(), false, device, g_ps, g_no) - 26 * s;

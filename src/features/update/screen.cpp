@@ -17,8 +17,15 @@ using vp::layered::Win;
 
 namespace {
 // The save screen's layout at 1080p.
-constexpr double kRefW = 1920;   // the width of the layout the numbers below are drawn for
-constexpr double kListX = 70, kListY = 190, kListW = 944, kRowH = 64, kPanelX = 1142, kPanelW = 708, kFooterY = 1021, kFooterRight = 1842;
+// The columns across, in the 1920-unit layout; `g_c` holds them in units of the scale for the window being drawn (see layered::Frame), as
+// shares of the content's width.
+struct Cols { double listX, listW, panelX, panelW, footerRight; };
+constexpr Cols kRef = {70, 944, 1142, 708, 1842};
+constexpr double kListY = 190, kRowH = 64, kFooterY = 1021;
+Cols g_c = kRef;
+void fit(const vp::layered::Frame& f) {
+    g_c = {f.u(kRef.listX), f.uw(kRef.listW), f.u(kRef.panelX), f.uw(kRef.panelW), f.u(kRef.footerRight)};
+}
 constexpr size_t kMaxRows = 11;
 
 Win g_win;
@@ -337,6 +344,7 @@ void notes(Graphics& g, double s, double px, double top, double pw, double botto
 
 void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature::screen::View& v, vp::Device device) {
     using vp::update_feature::screen::Tone;
+    fit(vp::layered::frameOf(w, h, s));
     Graphics g(&bmp);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAlias);
@@ -356,14 +364,14 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
 
     // The title: a grey line, then a large white one.
     Font prefixFont(&head, S(38), FontStyleRegular, UnitPixel), titleFont(&head, S(46), FontStyleRegular, UnitPixel);
-    g.DrawString(upper(v.prefix).c_str(), -1, &prefixFont, RectF(S(kListX + 2), S(36), S(900), S(52)), &left, &grey);
-    g.DrawString(upper(v.title).c_str(), -1, &titleFont, RectF(S(kListX + 2), S(82), S(1100), S(56)), &left, &white);
+    g.DrawString(upper(v.prefix).c_str(), -1, &prefixFont, RectF(S(g_c.listX + 2), S(36), S(900), S(52)), &left, &grey);
+    g.DrawString(upper(v.title).c_str(), -1, &titleFont, RectF(S(g_c.listX + 2), S(82), S(1100), S(56)), &left, &white);
 
     // The list. The selected row is the game's white bar fading to lilac; the others have a thin rule under them.
     Font rowFont(&seg, S(26), FontStyleRegular, UnitPixel);
     g_rows.clear();
     for (size_t i = 0; i < v.rows.size() && i < kMaxRows; i++) {
-        double y = kListY + kRowH * i, x = kListX, rw = kListW, rh = kRowH;
+        double y = kListY + kRowH * i, x = g_c.listX, rw = g_c.listW, rh = kRowH;
         const vp::update_feature::screen::Row& row = v.rows[i];
         bool on = (int)i == v.selected, working = row.tone == Tone::Working;
         double ix = x + rw - 34, iy = y + rh / 2;
@@ -399,7 +407,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
 
     // The details of the selected entry: its name with the pink rule under it, then its lines.
     Font detailHead(&head, S(40), FontStyleRegular, UnitPixel), body(&seg, S(25), FontStyleRegular, UnitPixel), bold(&seg, S(25), FontStyleBold, UnitPixel);
-    double px = kPanelX, pw = kPanelW;
+    double px = g_c.panelX, pw = g_c.panelW;
     g.DrawString(upper(v.detailTitle).c_str(), -1, &detailHead, RectF(S(px), S(kListY - 2), S(pw), S(56)), &left, &white);
     LinearGradientBrush rule(PointF(S(px), 0), PointF(S(px + pw), 0), Color(255, 255, 95, 168), Color(0, 255, 95, 168));
     g.FillRectangle(&rule, S(px), S(kListY + 54), S(pw), (REAL)max(2.0, 2 * s));
@@ -413,7 +421,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
         ly += 36;
     }
     notes(g, s, px, ly + 24, pw, kFooterY - 80, v);
-    double footerRight = w / s - (kRefW - kFooterRight);   // the right edge's margin kept on any width
+    double footerRight = g_c.footerRight;
     // The result as a notification at the top right: a dark plate with a round icon (a check, or a cross when nothing was installed).
     if (!v.message.empty()) {
         bool done = false;
@@ -450,7 +458,7 @@ void renderScreen(Bitmap& bmp, int w, int h, double s, const vp::update_feature:
     if (v.no) at = vp::ui::prompt(g, at, kFooterY * s, s, v.no, false, device, g_ps, g_no) - 26 * s;
     if (v.yes) at = vp::ui::prompt(g, at, kFooterY * s, s, v.yes, true, device, g_ps, g_yes) - 26 * s;
     if (v.extra) at = vp::ui::prompt(g, at, kFooterY * s, s, v.extra, false, device, g_ps, g_extra, true) - 26 * s;
-    languageTabs(g, s, kListX * s, min(at - 20 * s, (kListX + 1000) * s), kFooterY * s, v, device);
+    languageTabs(g, s, g_c.listX * s, min(at - 20 * s, (g_c.listX + g_c.listW + 56) * s), kFooterY * s, v, device);
 }
 }  // namespace
 
