@@ -8,6 +8,7 @@ src
 ├── features.cpp      the list of features, one line each
 ├── features.h
 ├── shared            code that more than one feature uses
+│   ├── devices.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
@@ -18,8 +19,10 @@ src
 │   ├── layered.h
 │   ├── log.cpp
 │   ├── pad.cpp
+│   ├── pausehook.cpp
 │   ├── pausemenu.cpp
 │   ├── question.cpp
+│   ├── texthook.cpp
 │   ├── window.cpp
 │   └── update        the updater: checking, downloading, replacing files (no drawing)
 └── features          one folder per fix, each with its own README.md
@@ -41,12 +44,15 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 |---|---|
 | `game.cpp` | the game's state read from memory, with addresses taken from Vodka |
 | `window.cpp` | finding the game window and whether it is in front |
-| `input.cpp` | the last input device (keyboard or mouse against pad) and the pointer |
-| `pad.cpp` | pad buttons from SDL3 and XInput, and whether the pad is a PlayStation one |
-| `inputblock.cpp` | hiding input from the game, and adding pad buttons to what it reads |
-| `pausemenu.cpp` | finding the pause menu's list and drawing a row as unselected with the game's own code |
+| `devices.cpp` | the device of the latest real input, found by the mod alone: keyboard and mouse through low-level hooks, pads through XInput and Windows.Gaming.Input (PlayStation told from Xbox by vendor) |
+| `input.cpp` | the last input device (keyboard or mouse against pad, and which pad) for the prompts and the pointer, from `devices.cpp` |
+| `pad.cpp` | pad buttons from SDL3 and XInput, for the keys our own screens answer to |
+| `inputblock.cpp` | hiding input from the game on every path (Vodka's table, SDL, XInput, keyboard messages and polling), and adding pad buttons to what it reads |
+| `pausehook.cpp` | adding rows to the game's own pause list as it builds it, and noticing Accept on them |
+| `texthook.cpp` | texts of our own for the game's labels |
+| `pausemenu.cpp` | which pause row is selected, and (for the fallback) drawing a row as unselected with the game's own code |
 | `gamelang.cpp` | the language set in the game, read from its pause-menu text |
-| `lastinput.cpp` | Vodka's byte that says which kind of device was used last, for the button prompts |
+| `lastinput.cpp` | Vodka's byte that says which kind of device was used last: only written, so the game's prompts follow the device found by `devices.cpp` |
 | `gamestart.cpp` | when the game has started (the HUD component of its opening shows, read from the game's memory), which begins the startup blocks, and whether the opening is on |
 | `settings.cpp` | what the player chose, in `hexabyss-update.ini` in the mods folder: the language, the star offer and each mod's own numbers |
 | `ui.cpp` | the game's heading font, the bottom bar's prompts and the keys and buttons that answer them |
