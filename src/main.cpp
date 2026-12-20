@@ -80,6 +80,7 @@ DWORD WINAPI run(LPVOID) {
         HWND front = GetForegroundWindow();
         // Our own windows (a feature's overlay) are on this thread, and count as the game being in front.
         bool focused = gw && !IsIconic(gw) && front && (front == gw || GetWindowThreadProcessId(front, nullptr) == GetCurrentThreadId());
+        vp::inputblock::guardWindow(gw);
         vp::updateInput();
         vp::Context c{s, game::pauseMenuOpen(s), gw, focused, vp::lastDevice(), locale, now};
         bool was = vp::gamestart::started();

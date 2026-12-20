@@ -31,8 +31,7 @@ void pressShift() {
 
 bool init() { return true; }
 
-// The pad comes first: A is added to what the game reads from the pad. Without a pad the keyboard is used (and after a few
-// tries it is used as well, in case the pad's A is not what the game was waiting for).
+// The pad comes first: A is added to what the game reads from the pad. Without a pad the keyboard is used.
 void tick(const Context& c) {
     lastinput::watch();
     if (g_padUntil && c.now >= g_padUntil) { inputblock::press(0); g_padUntil = 0; }
@@ -52,7 +51,7 @@ void tick(const Context& c) {
         inputblock::press(kPadA);
         g_padUntil = c.now + kPadHoldMs;
     }
-    if (!pad || g_tries > 4) pressShift();
+    else pressShift();
 }
 }  // namespace
 
