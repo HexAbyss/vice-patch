@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <atomic>
 #include <cstring>
+#include <string>
 #include "game.h"
 #include "hook.h"
 #include "log.h"
@@ -340,6 +341,21 @@ bool addRows(const Row* rows, int count) {
 }
 
 bool nativeRows() { return g_rowsOn; }
+
+void refreshLabels() {
+    uintptr_t list = g_list;
+    if (!list || !g_rowsOn) return;
+    __try {
+        uint32_t count = rd<uint32_t>(reinterpret_cast<void*>(list), kChildCount);
+        void* const* children = rd<void* const*>(reinterpret_cast<void*>(list), kChildArray);
+        int ours = 0, seen = 0;
+        for (uint32_t i = 0; i < count && ours < g_rowCount; i++) {
+            void* row = children[i];
+            if (!row || rd<uintptr_t>(row, 0) != g_base + kRowVt || ++seen <= 6) continue;
+            relabel(row, g_rows[ours++].label, 0);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
 void onAccept(bool (*fn)()) { g_accept = fn; }
 
 uintptr_t list() { return g_list; }

@@ -38,6 +38,28 @@ const void* const kVtable[6] = {reinterpret_cast<const void*>(&other), reinterpr
 Entry g_slots[kSlots] = {{kVtable, nullptr}, {kVtable, nullptr}, {kVtable, nullptr}, {kVtable, nullptr},
                          {kVtable, nullptr}, {kVtable, nullptr}, {kVtable, nullptr}, {kVtable, nullptr}};
 
+constexpr uint32_t kSettingsLabel = 0x2226fb22;   // the hash of the Settings entry's label in the pause list
+char g_settings[96];
+std::atomic<int> g_settingsVersion;
+
+// The game's answer for the Settings label is read the way the game reads it, so the language it shows is known the moment the menu is drawn.
+void noteSettings(void* entry) {
+    __try {
+        auto vtable = *static_cast<const void* const* const*>(entry);
+        uint8_t record[0x60] = {};
+        if (!reinterpret_cast<bool (*)(void*, int, void*)>(vtable[1])(entry, 0, record)) return;
+        const char* text;
+        memcpy(&text, record + 0x18, sizeof text);
+        if (!text) return;
+        char copy[sizeof g_settings] = {};
+        strncpy_s(copy, text, sizeof copy - 1);
+        if (strcmp(copy, g_settings) == 0) return;
+        g_settingsVersion++;
+        memcpy(g_settings, copy, sizeof copy);
+        g_settingsVersion++;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
 using LookupFn = void* (*)(void*, uint32_t, uint8_t, void*);
 LookupFn g_original;
 bool g_tried, g_installed;
@@ -53,7 +75,9 @@ void* detour(void* table, uint32_t hash, uint8_t exact, void* found) {
             } __except (EXCEPTION_EXECUTE_HANDLER) {}
         }
     }
-    return g_original(table, hash, exact, found);
+    void* entry = g_original(table, hash, exact, found);
+    if (hash == kSettingsLabel && entry) noteSettings(entry);
+    return entry;
 }
 }  // namespace
 
@@ -70,6 +94,17 @@ bool install() {
     g_installed = hook::install(base + kLookup, kLookupBytes, 6, reinterpret_cast<void*>(&detour), reinterpret_cast<void**>(&g_original));
     log(g_installed ? "texthook: ready" : "texthook: the hook could not be installed");
     return g_installed;
+}
+
+const char* settingsText() {
+    static char copy[sizeof g_settings];
+    for (int tries = 0; tries < 3; tries++) {
+        int before = g_settingsVersion;
+        if (before & 1) continue;
+        memcpy(copy, g_settings, sizeof copy);
+        if (before == g_settingsVersion) return copy[0] ? copy : nullptr;
+    }
+    return nullptr;
 }
 
 uint32_t hash(int slot) { return kFirst + slot; }
