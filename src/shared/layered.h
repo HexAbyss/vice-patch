@@ -3,11 +3,26 @@
 #pragma once
 #include <windows.h>
 #include <gdiplus.h>
+#include <algorithm>
 #include <cmath>
 #include <string>
 
 namespace vp::layered {
 constexpr double kRefW = 1920, kRefH = 1080;
+constexpr double kMaxAspect = 2560.0 / 1080;   // the page's content gets at most the width of a 21:9 window
+
+// Where the page's layout falls in a window of w x h pixels, with `s` the scale of text, icons and lines (the height over 1080). The
+// layout is drawn for 1920 units across: a place `x` of it is that share of the content's width, and the content is the window's
+// width, centred when the window is wider than 21:9. Sizes of text and icons keep to `s`, so nothing is stretched.
+struct Frame {
+    double s, cx, ox;   // cx: pixels per horizontal unit
+    double u(double x) const { return (ox + x * cx) / s; }   // a place across, in units of `s` (what the drawing code multiplies by s)
+    double uw(double x) const { return x * cx / s; }          // a width across, the same way
+};
+inline Frame frameOf(int w, int h, double s) {
+    double cw = std::min<double>(w, kMaxAspect * h);
+    return {s, cw / kRefW, (w - cw) / 2};
+}
 
 struct Win {
     HWND hwnd = nullptr;
