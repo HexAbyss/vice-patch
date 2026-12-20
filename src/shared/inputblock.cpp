@@ -170,6 +170,64 @@ void onGameRead(void (*fn)()) { g_onRead = fn; }
 
 void press(unsigned buttons) { g_inject = buttons; }
 
+namespace {
+HHOOK g_msgHook;
+// Escape also reaches the game as a window message, which the input table above does not cover: while a panel of ours has the
+// input, the message is turned into a null one before the window sees it (the panel reads the key itself).
+LRESULT CALLBACK dropEscape(int code, WPARAM wParam, LPARAM lParam) {
+    MSG* m = reinterpret_cast<MSG*>(lParam);
+    if (code >= 0 && wParam == PM_REMOVE && keysBlocked()) {
+        bool esc = false;
+        if (m->message == WM_KEYDOWN || m->message == WM_KEYUP || m->message == WM_SYSKEYDOWN || m->message == WM_SYSKEYUP) esc = m->wParam == VK_ESCAPE;
+        else if (m->message == WM_INPUT) {   // Vodka reads the keyboard from raw input
+            RAWINPUT in;
+            UINT size = sizeof in;
+            esc = GetRawInputData(reinterpret_cast<HRAWINPUT>(m->lParam), RID_INPUT, &in, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
+                  in.header.dwType == RIM_TYPEKEYBOARD && in.data.keyboard.VKey == VK_ESCAPE;
+        }
+        if (esc) m->message = WM_NULL;
+    }
+    return CallNextHookEx(g_msgHook, code, wParam, lParam);
+}
+}  // namespace
+
+namespace {
+SHORT (WINAPI* g_asyncKey)(int);
+SHORT WINAPI asyncKey(int vk) { return vk == VK_ESCAPE && keysBlocked() ? 0 : g_asyncKey(vk); }
+
+// Points the host's import of user32's GetAsyncKeyState at ours (only the host's own calls: this DLL's are not touched).
+bool hookAsyncKey() {
+    auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress) return false;
+    void* real = reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAsyncKeyState"));
+    for (auto d = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); d->Name; d++) {
+        auto thunk = reinterpret_cast<uintptr_t*>(base + d->FirstThunk);
+        for (; *thunk; thunk++) {
+            if (*thunk != reinterpret_cast<uintptr_t>(real)) continue;
+            DWORD old;
+            if (!VirtualProtect(thunk, sizeof *thunk, PAGE_READWRITE, &old)) return false;
+            g_asyncKey = reinterpret_cast<SHORT (WINAPI*)(int)>(real);
+            *thunk = reinterpret_cast<uintptr_t>(&asyncKey);
+            VirtualProtect(thunk, sizeof *thunk, old, &old);
+            return true;
+        }
+    }
+    return false;
+}
+}  // namespace
+
+void guardWindow(HWND window) {
+    if (g_msgHook || !window) return;
+    log("inputblock: Escape polling %s", hookAsyncKey() ? "guarded" : "not found in the host's imports");
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&dropEscape), &self);
+    g_msgHook = SetWindowsHookExW(WH_GETMESSAGE, dropEscape, self, GetWindowThreadProcessId(window, nullptr));
+    log("inputblock: Escape guard %s", g_msgHook ? "set" : "could not be set");
+}
+
+
 void maskMove(bool up, bool down) { g_maskUpOn = up; g_maskDownOn = down; }
 
 void heartbeat() { g_beat = GetTickCount64(); }

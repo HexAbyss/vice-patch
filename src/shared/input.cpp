@@ -8,8 +8,8 @@ namespace {
 vp::Device g_device = vp::Device::KeyboardMouse;
 DWORD g_lastKbm;
 uint64_t g_lastPad, g_lastGame;
-ULONGLONG g_padSeenAt;   // the last moment the pad was in use
-bool g_started, g_sawKbm;   // g_sawKbm: the keyboard or mouse was used for real since the start
+ULONGLONG g_padSeenAt, g_kbmAt;   // the last moment the pad was in use
+bool g_started, g_sawKbm, g_noted;   // g_sawKbm: the keyboard or mouse was used for real since the start
 volatile bool g_hidePointer;
 
 // What the game reads from the pad, as one number: its buttons and the sticks in coarse steps (a stick's drift is ignored). 0 when
@@ -48,23 +48,30 @@ void updateInput() {
     if (!g_started) { g_started = true; g_lastKbm = li.dwTime; g_lastPad = sig; g_lastGame = game; return; }
     bool kbm = li.dwTime != g_lastKbm, padMoved = sig != g_lastPad;
     // The game's own reading counts only when the keyboard and mouse did not move at the same moment, and not when it goes quiet.
-    bool gameMoved = game && game != g_lastGame && !kbm;
+    // Vodka turns the keyboard into pad buttons, which the game reads too, so a keystroke also shows there a moment later: the
+    // game's reading counts as the pad's only when no keyboard or mouse input came just before.
+    ULONGLONG now = GetTickCount64();
+    if (kbm) g_kbmAt = now;
+    bool recentKbm = now - g_kbmAt <= 400;
+    bool gameMoved = game && game != g_lastGame && !recentKbm;
     g_lastKbm = li.dwTime;
     g_lastPad = sig;
     if (game) g_lastGame = game;
     // On the map Vodka moves the cursor with the stick by sending mouse input, which GetLastInputInfo counts as a mouse's. So
     // keyboard and mouse input does not take over while the pad is in use, nor in the moment after it was let go.
-    ULONGLONG now = GetTickCount64();
     if (kbm) g_sawKbm = true;
-    if (padMoved || gameMoved || gameActive()) g_padSeenAt = now;
-    // Vodka's own last-input byte is the best answer: it is what the game's prompts follow, and it knows a pad from the mouse input
-    // it makes for the map. Without it (or before any input) the guesses above decide.
-    int kind = lastinput::value();
-    if (kind >= lastinput::Pad) g_device = Device::Pad;
-    else if (kind == lastinput::KeyboardMouse) g_device = Device::KeyboardMouse;
-    else if (padMoved || gameMoved) g_device = Device::Pad;
+    if (padMoved || gameMoved || (gameActive() && !recentKbm)) g_padSeenAt = now;
+    // The device follows what was really used last. Vodka's own last-input byte is not a source: it does not move for the keyboard
+    // and mouse once something has written it, so it is set from here instead, for the game's own prompts.
+    Device was = g_device;
+    if (padMoved || gameMoved) g_device = Device::Pad;
     else if (!g_sawKbm && padPlugged()) g_device = Device::Pad;   // a game that starts with a pad plugged in starts in pad mode
     else if (kbm && now - g_padSeenAt > 400) g_device = Device::KeyboardMouse;
+    if (g_device != was || !g_noted) {
+        g_noted = true;
+        lastinput::note(g_device == Device::KeyboardMouse ? lastinput::KeyboardMouse
+                        : pad::playStation() ? lastinput::PlayStationPad : lastinput::Pad);
+    }
 }
 Device lastDevice() { return g_device; }
 void hidePointer(bool on) { g_hidePointer = on; }
