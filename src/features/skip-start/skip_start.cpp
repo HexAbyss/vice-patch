@@ -9,8 +9,8 @@
 
 namespace vp::skip_start {
 namespace {
-constexpr ULONGLONG kRetryMs = 1500;           // the game takes the key only once its opening is over (about 7 s): it is sent again after this
-constexpr int kMaxTries = 40;
+constexpr ULONGLONG kRetryMs = 500;            // the game takes the key only once its opening is over (about 7 s): it is sent again after this
+constexpr int kMaxTries = 120;
 constexpr ULONGLONG kPadHoldMs = 150;          // how long the pad's A is held
 constexpr unsigned kPadA = 0x4;                // A in the bits of Vodka's pad state
 
