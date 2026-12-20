@@ -4,6 +4,7 @@ using std::max;   // GDI+'s headers want these two names, and NOMINMAX keeps the
 using std::min;
 #include "overlay.h"
 #include "shared/layered.h"
+#include "shared/log.h"
 #include <cstdint>
 #include <string>
 
@@ -84,14 +85,17 @@ bool init() {
 // icon and the text over the game's panel, selected it is the game's white bar.
 void listShow(HWND game, const strings::Text& t, int lit) {
     int x, y, w, h;
-    double s;
-    if (!layered::place(game, kRowX, kFirstRowY + kRowStep * (kRows - 2), kRowW, kRowStep + kRowH, false, x, y, w, h, s) || w < 50 || h < 20) return;
+    double s, sx;
+    if (!layered::place(game, kRowX, kFirstRowY + kRowStep * (kRows - 2), kRowW, kRowStep + kRowH, false, x, y, w, h, s, &sx) || w < 50 || h < 20) return;
     wchar_t buf[96];
-    swprintf(buf, 96, L"%.3f|%d|%d|", s, lit, w);
+    swprintf(buf, 96, L"%.3f|%.3f|%d|%d|", s, sx, lit, w);
     std::wstring key = std::wstring(buf) + t.row;
     if (!g_list.shown || g_list.x != x || g_list.y != y || g_list.w != w || g_list.h != h) {
         SetWindowPos(g_list.hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         g_list.key.clear();
+        RECT cr{};
+        GetClientRect(game, &cr);
+        log("exit-game: the rows are placed at %d,%d (%d x %d) in a game window of %ld x %ld, scale x %.3f y %.3f", x, y, w, h, cr.right, cr.bottom, sx, s);
     }
     g_list.x = x; g_list.y = y; g_list.w = w; g_list.h = h;
     if (key != g_list.key) {
@@ -101,9 +105,12 @@ void listShow(HWND game, const strings::Text& t, int lit) {
             g.SetSmoothingMode(SmoothingModeAntiAlias);
             g.SetTextRenderingHint(TextRenderingHintAntiAlias);
             int rowH = (int)std::lround(kRowH * s);
-            renderRow(g, w, rowH, s, L"Mods", lit == 0, true);
+            double k = sx / s;   // the rows are drawn at the vertical scale and stretched across, as the game's are
+            g.ScaleTransform((REAL)k, 1);
+            int wl = (int)std::lround(w / k);
+            renderRow(g, wl, rowH, s, L"Mods", lit == 0, true);
             g.TranslateTransform(0, (REAL)(kRowStep * s));
-            renderRow(g, w, rowH, s, t.row, lit == 1, false);
+            renderRow(g, wl, rowH, s, t.row, lit == 1, false);
         }
         layered::blit(g_list, bmp);
         g_list.key = key;
