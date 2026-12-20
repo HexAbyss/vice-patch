@@ -268,4 +268,36 @@ void restore() {
     g_savedCount = 0;
     run(n, true);
 }
+
+// The selected row applies one style key to its highlight child, the other five apply another. This still works
+// when the game's tonemapping no longer leaves the selection bar bright enough for a screen-pixel probe.
+int selectedRow() {
+    if (!setup()) return -1;
+    uintptr_t list = resolve();
+    int32_t count = 0;
+    uint64_t rows = 0;
+    if (!list || !peek(list + kChildrenCount, count) || count < 6 || !peek(list + kChildren, rows)) return -1;
+    uint32_t key[6] = {};
+    for (int i = 0; i < 6; i++) {
+        uint64_t row = 0, kids = 0, first = 0, rowTbl = 0, firstTbl = 0;
+        int32_t n = 0;
+        if (!peek(rows + i * 8, row) || !plausible(row) || !peek(row, rowTbl) || rowTbl != g_base + kRowWidget ||
+            !peek(row + kChildrenCount, n) || n < 1 || !peek(row + kChildren, kids) || !plausible(kids) ||
+            !peek(kids, first) || !plausible(first) || !peek(first, firstTbl) || firstTbl != g_base + kHighlight ||
+            !peek(first + 0x12c, key[i]))
+            return -1;
+    }
+    int selected = -1;
+    for (int i = 0; i < 6; i++) {
+        int same = 0;
+        for (int j = 0; j < 6; j++) same += key[i] == key[j];
+        if (same == 1) {
+            if (selected >= 0) return -1;   // two odd keys: the menu is between states
+            selected = i;
+        } else if (same != 5) {
+            return -1;                     // e.g. the selection key is being applied to a new row already
+        }
+    }
+    return selected;
+}
 }  // namespace vp::pausemenu

@@ -9,4 +9,5 @@ void explain();           // logs why the list is not found, for a diagnosis
 void search();            // looks for the list on a worker thread (a few seconds at most), once at a time; listVisible() then finds it
 bool deselect(int row);   // row 0-5 will show as a plain row on the next pad read; false when the pause list was not found
 void restore();           // gives the row its selected look back; returns once the game has done it
+int selectedRow();        // 0-5: the row whose highlight style key differs from the other five; -1 if unclear
 }
