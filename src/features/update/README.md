@@ -4,9 +4,11 @@ Offers a newer release on a full-screen page, installs it and shows how it went.
 
 ## When it appears
 
-The game's startup has two blocks (`Feature::first`, run by `main.cpp`). The first begins when the game has started (`shared/gamestart.cpp`: the title screen shows for the first time) and holds the updater (and the pad cursor, which only hides the pointer): it checks for a release and, if there is one, shows the page over the title screen. The second block, which is every other feature (skip-start, Exit game), begins only when the first is done: no update, the player chose Later or Keep playing, or the update finished. If the player closes the game, nothing else runs.
+The game's startup has two blocks (`Feature::first`, run by `main.cpp`). The first begins when the game has started (`shared/gamestart.cpp`: the HUD component of the game's opening shows) and holds the updater (and the pad cursor, which only hides the pointer): it checks for a release and, if there is one, shows the page over the title screen. The second block, which is every other feature (skip-start, Exit game), begins only when the first is done: no update, the player chose Later or Keep playing, or the update finished. If the player closes the game, nothing else runs.
 
 The order matters because the game loads twice. The first load is the one the page appears over. The second one, after the title screen is passed, covers any window of ours that is still up, whatever it is. So nothing may pass the title screen while the page is open, and the page is gone before skip-start presses its button.
+
+The check itself starts earlier than that: when the DLL loads, `update::prefetch` fetches the mod's own manifest in the background. The game takes several seconds to load, so by the time the first block begins the answer is ready and the block only waits for its one second pause (the other mods that carry the module register in that time). If the early fetch got no valid answer (no network yet), the check fetches again.
 
 The second block does not wait longer than 15 seconds for a check that has not answered (no network, a slow GitHub): the page is skipped for that session and the game goes on.
 
