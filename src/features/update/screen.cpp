@@ -229,8 +229,13 @@ void languageTabs(Graphics& g, double s, double x0, double right, double cy, con
         w = max(w, box.Width + 2 * pad2);
     }
     double room = right - 40 * s - 12 * s - ax;
-    w = min(w, (room - 2 * sliver - 2 * gap) / 3);   // a narrow window gets narrower tabs
-    double ar = ax + 2 * sliver + 3 * w + 2 * gap;
+    // The tabs keep the width their longest name needs. A narrow window shows fewer of them (three, else the selected one alone with a
+    // sliver of its neighbours, else the selected one alone), and clips the one tab only when even that is wider than the room.
+    int whole = 3;
+    if (2 * sliver + 3 * w + 2 * gap > room) whole = 1;
+    if (2 * sliver + w > room) sliver = 0;
+    w = min(w, room - 2 * sliver);
+    double ar = ax + 2 * sliver + whole * w + (whole - 1) * gap;
 
     // A carousel: the selected tab is always the middle one, with the one before and the one after whole and a sliver of the next on
     // each side; after the last comes the first again. `pos` is the unwrapped index in the middle, eased towards `target`.
@@ -255,7 +260,7 @@ void languageTabs(Graphics& g, double s, double x0, double right, double cy, con
     label.SetFormatFlags(StringFormatFlagsNoWrap);
     double y = cy - th / 2;
     for (int idx = (int)floor(pos) - 2; idx <= (int)floor(pos) + 3; idx++) {
-        double x = ax + sliver + (idx - pos + 1) * (w + gap);   // the middle tab (idx == pos) comes after the left sliver and one whole tab
+        double x = ax + sliver + (idx - pos + whole / 2) * (w + gap);   // the selected tab (idx == pos) comes after the left sliver and the whole tabs before it
         if (x + w < ax || x > ar) continue;
         int lang = ((idx % n) + n) % n;
         double on = max(0.0, 1 - fabs(idx - pos));   // 1 on the selected tab, fading out over a tab's distance
