@@ -4,7 +4,7 @@ From the version after 0.1.0-alpha on, the DLL can update itself from inside the
 
 ## What you see
 
-When the game starts, the DLL looks for a newer release before anything else of the mod runs. If there is one, a full-screen page appears over the title screen, with the mods that have an update on the left and the selected one's details and release notes on the right. Skip-start and the other fixes wait until you answer:
+When the game starts, the DLL looks for a newer release before anything else of the mod runs. The manifest is fetched in the background while the game loads, so the page, when there is one, comes as soon as the game's opening shows. If there is one, a full-screen page appears over the title screen, with the mods that have an update on the left and the selected one's details and release notes on the right. Skip-start and the other fixes wait until you answer:
 
 - **Update** downloads the new files and puts them in place. Each mod's row shows a bar while it installs, then a check or an exclamation mark, and you can move between the mods meanwhile. When it is over, **Close game** closes the game so the new version loads, and **Keep playing** goes back to the game, which is already loaded.
 - **Later** closes the page and does not ask again for a day.

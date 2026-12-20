@@ -114,10 +114,11 @@ bool init() {
     memcpy(g_mod.key, kKey, sizeof g_mod.key);
     std::string saved = settings::language();
     if (!saved.empty()) g_chosen = strings::indexOf(widen(saved).c_str());
+    update::prefetch(g_mod);   // the game takes many seconds to load: the manifest is fetched meanwhile
     return screen::init();
 }
 
-// The check begins with the game, not before: the page comes when gamestart says the game is ready.
+// The manifest is already on its way or here (prefetch in init); the check lists the mods and uses it. The page comes when gamestart says the game is ready.
 void start() {
     g_startedAt = GetTickCount64();
     update::start(g_mod);
