@@ -295,6 +295,41 @@ void attachDetour(void* node, void* root, uint8_t first) {
     }
     g_attach(node, root, first);
 }
+// Copies n bytes from `at` when they can be read; false on a fault.
+bool readBytes(uint8_t* dst, uintptr_t at, size_t n) {
+    __try { memcpy(dst, reinterpret_cast<const void*>(at), n); return true; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// The entry a jump at `at` reaches: the jump's target, through a jmp[rip+0] relay when there is one. 0 when `at` does not start with a jump.
+uintptr_t jumpTarget(uintptr_t at) {
+    int32_t rel = 0;
+    uint8_t head[5];
+    if (!readBytes(head, at, 5) || head[0] != 0xe9) return 0;
+    memcpy(&rel, head + 1, 4);
+    uintptr_t to = at + 5 + rel;
+    uint8_t relay[14];
+    if (readBytes(relay, to, 14) && relay[0] == 0xff && relay[1] == 0x25 && !relay[2] && !relay[3] && !relay[4] && !relay[5]) {
+        uintptr_t hook;
+        memcpy(&hook, relay + 6, 8);
+        return hook;
+    }
+    return to;
+}
+
+// Hooks `at`: the build's own code through hook::install, or — when another mod already detoured it — chained through
+// hook::installChained so both detours run (ours first, then theirs, then the game).
+bool hookOne(uintptr_t at, const uint8_t* expected, size_t expectedLen, size_t stolen, void* detour, void** original) {
+    if (bytesAre(at, expected, expectedLen))
+        return hook::install(at, expected, stolen, detour, original);
+    uintptr_t foreign = jumpTarget(at);
+    if (!foreign) {
+        log("pausehook: the code at %p is neither the expected bytes nor a jump", reinterpret_cast<void*>(at));
+        return false;
+    }
+    log("pausehook: the code at %p is already detoured (reached via %p); chaining", reinterpret_cast<void*>(at), reinterpret_cast<void*>(foreign));
+    return hook::installChained(at, detour, reinterpret_cast<void*>(foreign), original);
+}
 }  // namespace
 
 bool install() {
@@ -302,17 +337,13 @@ bool install() {
     g_base = game::base();
     if (!g_base) return false;
     g_tried = true;
-    if (!bytesAre(g_base + kParse, kParseBytes, sizeof kParseBytes) || !bytesAre(g_base + kAttach, kAttachBytes, sizeof kAttachBytes) ||
-        !bytesAre(g_base + kIsPanel, kIsPanelBytes, sizeof kIsPanelBytes) || !bytesAre(g_base + kAttr, kAttrBytes, sizeof kAttrBytes)) {
-        log("pausehook: the game's functions are not the expected ones, the pause list is searched for instead");
-        return false;
-    }
+    // isPanel and findAttr are only called, never hooked: a detour on them still runs the game, so they need no check.
     g_isPanel = reinterpret_cast<PanelFn>(g_base + kIsPanel);
     g_findAttr = reinterpret_cast<AttrFn>(g_base + kAttr);
     // The originals are stored before the code is patched, so a detour never finds one missing; the parser goes last.
     g_ok = true;
-    g_installed = hook::install(g_base + kAttach, kAttachBytes, 6, reinterpret_cast<void*>(&attachDetour), reinterpret_cast<void**>(&g_attach)) &&
-                  hook::install(g_base + kParse, kParseBytes, 7, reinterpret_cast<void*>(&parseDetour), reinterpret_cast<void**>(&g_parse));
+    g_installed = hookOne(g_base + kAttach, kAttachBytes, sizeof kAttachBytes, 6, reinterpret_cast<void*>(&attachDetour), reinterpret_cast<void**>(&g_attach)) &&
+                  hookOne(g_base + kParse, kParseBytes, sizeof kParseBytes, 7, reinterpret_cast<void*>(&parseDetour), reinterpret_cast<void**>(&g_parse));
     if (!g_installed) g_ok = false;
     log(g_installed ? "pausehook: ready, the pause list is noted when the game builds it" : "pausehook: a hook could not be installed, the pause list is searched for instead");
     return g_installed;
@@ -324,14 +355,10 @@ bool addRows(const Row* rows, int count) {
     static bool tried, ready;
     if (!tried) {
         tried = true;
-        if (!bytesAre(g_base + kCopy, kCopyBytes, sizeof kCopyBytes) || !bytesAre(g_base + kInsert, kInsertBytes, sizeof kInsertBytes) ||
-            !bytesAre(g_base + kRoute, kRouteBytes, sizeof kRouteBytes)) {
-            log("pausehook: the functions that copy a row are not the expected ones");
-        } else {
-            g_copy = reinterpret_cast<CopyFn>(g_base + kCopy);
-            g_insert = reinterpret_cast<InsertFn>(g_base + kInsert);
-            ready = hook::install(g_base + kRoute, kRouteBytes, 7, reinterpret_cast<void*>(&routeDetour), reinterpret_cast<void**>(&g_route));
-        }
+        // copy and insert are only called, never hooked: a detour on them still runs the game.
+        g_copy = reinterpret_cast<CopyFn>(g_base + kCopy);
+        g_insert = reinterpret_cast<InsertFn>(g_base + kInsert);
+        ready = hookOne(g_base + kRoute, kRouteBytes, sizeof kRouteBytes, 7, reinterpret_cast<void*>(&routeDetour), reinterpret_cast<void**>(&g_route));
     }
     if (!ready) return false;
     for (int i = 0; i < count; i++) g_rows[i] = rows[i];

@@ -9,4 +9,8 @@ namespace vp::hook {
 // function that runs the target's own code. `stolen` is the length of the whole instructions at the start of the target
 // (at least 5, and with nothing that depends on its own address); `expected` are those bytes.
 bool install(uintptr_t target, const uint8_t* expected, size_t stolen, void* detour, void** original);
+// For a target another mod already detoured (its first bytes are a jump): redirects `target` to `detour` the same
+// way, but `original` is `callInstead` — the entry the existing jump reaches — so calls run detour, then the other
+// mod's hook, then the game. `callInstead` must have the target's signature.
+bool installChained(uintptr_t target, void* detour, void* callInstead, void** original);
 }
