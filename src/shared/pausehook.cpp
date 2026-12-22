@@ -197,12 +197,13 @@ void walk(Walk& w, void* node, int depth) {
     uint32_t count = rd<uint32_t>(node, kChildCount);
     void* const* children = rd<void* const*>(node, kChildArray);
     if (!children || count == 0 || count > 512) return;
-    void* sixth = nullptr;
+    bool settings = false;
     int rows = 0;
     for (uint32_t i = 0; i < count; i++)
-        if (children[i] && rd<uintptr_t>(children[i], 0) == g_base + kRowVt && ++rows == 6) sixth = children[i];
-    // The list is the container of six rows or more whose sixth holds the Settings label (the rows after it are ours).
-    if (rows >= 6 && hasLabel(sixth, kSettingsLabel, 0)) { w.container = node; return; }
+        if (children[i] && rd<uintptr_t>(children[i], 0) == g_base + kRowVt && ++rows <= 8 && !settings) settings = hasLabel(children[i], kSettingsLabel, 0);
+    // The list is the container of six rows or more with the Settings label among the first eight: another mod may have put a row of its
+    // own before Settings, so it is not always the sixth.
+    if (rows >= 6 && settings) { w.container = node; return; }
     for (uint32_t i = 0; i < count; i++) walk(w, children[i], depth + 1);
 }
 

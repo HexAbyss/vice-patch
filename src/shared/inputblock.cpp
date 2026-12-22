@@ -100,7 +100,7 @@ bool __stdcall padState(void* self, PadState* out) {
 struct Range { uintptr_t from, to; };
 
 // The reading table has a fixed shape: unused kinds all point at one function, in runs, around the three used entries.
-// The used entries may be swapped by another mod (local-achievements replaces them), so they need only be executable
+// The used entries may be swapped by another mod, so they need only be executable
 // code somewhere, not inside the host image.
 bool execMem(uintptr_t a) {
     MEMORY_BASIC_INFORMATION mbi;
@@ -163,7 +163,8 @@ void install(bool keepTrying) {
         named = true;
         wchar_t path[MAX_PATH];
         GetModuleFileNameW(nullptr, path, MAX_PATH);
-        log("inputblock: host image is %ls", path);
+        const wchar_t* name = wcsrchr(path, L'\\');   // the file name only: the folders can hold the user's name
+        log("inputblock: host image is %ls", name ? name + 1 : path);
     }
     uintptr_t* t = findReadingTable();
     if (!t) { log("inputblock: not installed (attempt %d): the game's buttons will still reach it behind our panels", g_tries); return; }
