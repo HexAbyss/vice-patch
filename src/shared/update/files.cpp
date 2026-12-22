@@ -1,5 +1,7 @@
 #include "files.h"
 #include <windows.h>
+#include <cstring>
+#include "shared/settings.h"
 
 namespace vp::update {
 namespace {
@@ -55,5 +57,15 @@ bool replaceFiles(const std::wstring& dir, const std::vector<NewFile>& files, st
 
 void removeLeftovers(const std::wstring& dir, const wchar_t* const* names) {
     for (; names && *names; names++) DeleteFileW((dir + *names + L".old").c_str());
+}
+
+bool checksOff(const std::wstring& dir, const char* modName) {
+    wchar_t value[64];
+    std::wstring section(modName, modName + strlen(modName));   // names are ASCII
+    GetPrivateProfileStringW(section.c_str(), settings::kUpdatesKey, L"", value, 64, (dir + settings::kFile).c_str());
+    std::wstring text = value;
+    text.resize(text.find(L';') == std::wstring::npos ? text.size() : text.find(L';'));   // the explanation after the value is not part of it
+    while (!text.empty() && (text.back() == L' ' || text.back() == L'\t')) text.pop_back();
+    return text == L"0";   // only a plain 0 turns it off: the file is the player's to edit, anything else counts as not set
 }
 }  // namespace vp::update

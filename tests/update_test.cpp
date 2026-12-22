@@ -5,7 +5,9 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "shared/inifile.h"
 #include "shared/log.h"
+#include "shared/settings.h"
 #include "shared/update/crypto.h"
 #include "shared/update/files.h"
 #include "shared/update/json.h"
@@ -105,6 +107,132 @@ static void put(const std::wstring& p, const char* s) {
 }
 static NewFile nf(const wchar_t* name, const char* text) { return {name, std::vector<uint8_t>(text, text + strlen(text))}; }
 
+// The switch that keeps every request from being made: updates=0 in the mod's own section, and nothing else.
+static void checksOffTest() {
+    wchar_t cwd[MAX_PATH];
+    GetCurrentDirectoryW(MAX_PATH, cwd);
+    std::wstring dir = std::wstring(cwd) + L"\\build\\test\\off\\";
+    CreateDirectoryW((std::wstring(cwd) + L"\\build\\test").c_str(), nullptr);
+    CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring ini = dir + vp::settings::kFile, off = dir + L"hexabyss-update.off";   // the old file means nothing now
+    DeleteFileW(ini.c_str());
+    DeleteFileW(off.c_str());
+    CHECK(!checksOff(dir, "Vice Patch"));                     // nothing set: the checks run
+    auto setValue = [&](const wchar_t* v, const wchar_t* section = L"Vice Patch") { WritePrivateProfileStringW(section, vp::settings::kUpdatesKey, v, ini.c_str()); };
+    setValue(L"0");
+    CHECK(checksOff(dir, "Vice Patch"));                      // what the Mods page writes
+    CHECK(!checksOff(dir, "Another Mod"));                    // each mod has its own section
+    setValue(L"1");
+    CHECK(!checksOff(dir, "Vice Patch"));
+    for (const wchar_t* odd : {L"", L"off", L"00", L"-1", L"2"}) { setValue(odd); CHECK(!checksOff(dir, "Vice Patch")); }   // anything else counts as not set
+    setValue(L"1");
+    HANDLE f = CreateFileW(off.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(f != INVALID_HANDLE_VALUE);
+    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+    CHECK(!checksOff(dir, "Vice Patch"));                     // the old .off file no longer turns anything off
+    DeleteFileW(off.c_str());
+    CHECK(!checksOff(dir + L"nothere\\", "Vice Patch"));       // a folder that does not exist: not off
+    DeleteFileW(ini.c_str());
+    RemoveDirectoryW(dir.c_str());
+}
+
+static std::string slurp(const std::wstring& p) {   // the whole file
+    HANDLE f = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    std::string out;
+    if (f == INVALID_HANDLE_VALUE) return out;
+    char buf[4096];
+    DWORD got = 0;
+    while (ReadFile(f, buf, sizeof buf, &got, nullptr) && got) out.append(buf, got);
+    CloseHandle(f);
+    return out;
+}
+static void writeAll(const std::wstring& p, const std::string& text) {
+    HANDLE f = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DWORD wrote = 0;
+    if (f != INVALID_HANDLE_VALUE) { WriteFile(f, text.data(), (DWORD)text.size(), &wrote, nullptr); CloseHandle(f); }
+}
+static bool has(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
+
+// The INI is laid out with an explanation for a person who edits it by hand, and what the game writes into it keeps that layout.
+static void iniLayout() {
+    using vp::inifile::Block;
+    using vp::inifile::Key;
+    wchar_t cwd[MAX_PATH];
+    GetCurrentDirectoryW(MAX_PATH, cwd);
+    std::wstring dir = std::wstring(cwd) + L"\\build\\test\\ini\\";
+    CreateDirectoryW((std::wstring(cwd) + L"\\build\\test").c_str(), nullptr);
+    CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring path = dir + L"layout.ini";
+    DeleteFileW(path.c_str());
+    const Key updates[] = {{L"updates", 1, "1 = on."}};
+    const Key filter[] = {{L"vignette", 100, "The dark edges."}, {L"filmGrain", 100, "The grain."}};
+    const Block blocks[] = {{"Updates\nWhether to look for a new version.", updates, 1}, {"Screen filters\nFrom 0 to 100.", filter, 2}};
+    auto organize = [&] { return vp::inifile::organize(path, "Vice Patch", blocks, 2, "Kept by the mod\nlater and star."); };
+    const char* dot = "\xE2\x80\xA2";   // the bullet before a group's name
+
+    // The file as it was before: one section with the keys in a row, another mod's section around it.
+    writeAll(path, "[Other]\r\nlater=5\r\nvignette=9\r\n\r\n[Vice Patch]\r\nupdates=0\r\nvignette=0\r\nlater=1700000000\r\nstar=1\r\nfilmGrain=20\r\n\r\n[Last]\r\nx=1\r\n");
+    CHECK(organize());
+    std::string text = slurp(path);
+    CHECK(has(text, (std::string("[Vice Patch]\r\n\r\n; ") + dot + " Updates\r\n; Whether to look for a new version.\r\n\r\nupdates=0\t; 1 = on.\r\n\r\n; " + dot +
+                     " Screen filters\r\n; From 0 to 100.\r\n\r\nvignette=0\t; The dark edges.\r\nfilmGrain=20\t; The grain.\r\n").c_str()));   // values kept, each key explained
+    CHECK(has(text, (std::string("; ") + dot + " Kept by the mod\r\n; later and star.\r\n\r\nlater=1700000000\r\nstar=1\r\n").c_str()));   // what is not a known key goes last
+    CHECK(has(text, "[Other]\r\nlater=5\r\nvignette=9\r\n\r\n[Vice Patch]") && has(text, "star=1\r\n\r\n[Last]\r\nx=1\r\n"));   // the other sections are as they were
+    CHECK(!organize());                                       // already laid out: nothing is written again
+    CHECK(slurp(path) == text);
+
+    // A value is set without losing the explanation after it, and only in its own section.
+    CHECK(vp::inifile::setValue(path, L"Vice Patch", L"vignette", 70));
+    CHECK(vp::inifile::setValue(path, L"Vice Patch", L"updates", 1));
+    std::string after = slurp(path);
+    CHECK(has(after, "vignette=70\t; The dark edges.\r\n") && has(after, "updates=1\t; 1 = on.\r\n"));
+    CHECK(has(after, "[Other]\r\nlater=5\r\nvignette=9\r\n"));
+    CHECK(GetPrivateProfileIntW(L"Vice Patch", L"vignette", -1, path.c_str()) == 70);   // the Windows calls still read the number
+    CHECK(vp::inifile::valueOf(" 70\t; The dark edges.") == "70" && vp::inifile::valueOf("5") == "5" && vp::inifile::valueOf(" ; x") == "");
+    CHECK(!organize());
+    CHECK(!vp::inifile::setValue(path, L"Vice Patch", L"nothere", 1));       // not there: the caller writes it the usual way
+    CHECK(!vp::inifile::setValue(path, L"Nowhere", L"vignette", 1));
+    CHECK(!vp::inifile::setValue(dir + L"missing.ini", L"Vice Patch", L"vignette", 1));
+    CHECK(slurp(path) == after);
+
+    // A key that is missing comes back with its default.
+    WritePrivateProfileStringW(L"Vice Patch", L"filmGrain", nullptr, path.c_str());
+    CHECK(organize());
+    CHECK(has(slurp(path), "filmGrain=100\t; The grain.\r\n") && has(slurp(path), "vignette=70\t; The dark edges."));
+
+    // The first layout (the comments above each key) becomes this one, with the values it had.
+    writeAll(path, "[Vice Patch]\r\n\r\n; Updates\r\n; Whether to look for a new version.\r\nupdates=0\r\n\r\n; Screen filters\r\n; From 0 to 100.\r\n; The dark edges.\r\nvignette=30\r\n; The grain.\r\nfilmGrain=40\r\n");
+    CHECK(organize());
+    text = slurp(path);
+    CHECK(has(text, "updates=0\t; 1 = on.") && has(text, "vignette=30\t; The dark edges.") && has(text, "filmGrain=40\t; The grain.") && !has(text, "; The dark edges.\r\nvignette"));
+
+    // No file, no section: the section is made.
+    DeleteFileW(path.c_str());
+    CHECK(organize());
+    CHECK(has(slurp(path), (std::string("[Vice Patch]\r\n\r\n; ") + dot + " Updates\r\n").c_str()) && has(slurp(path), "updates=1\t; 1 = on.\r\n") && has(slurp(path), "vignette=100\t;"));
+    CHECK(!has(slurp(path), "Kept by the mod"));              // nothing else to keep: no empty note
+    writeAll(path, "[Alone]\r\na=1");                          // no newline at the end
+    CHECK(organize());
+    CHECK(has(slurp(path), "[Alone]\r\na=1\r\n\r\n[Vice Patch]\r\n"));
+
+    // The switch is read with the explanation after it left out.
+    std::wstring real = dir + vp::settings::kFile;
+    writeAll(real, "[Vice Patch]\r\nupdates=0\t; 1 = look, 0 = no request\r\n");
+    CHECK(checksOff(dir, "Vice Patch"));
+    writeAll(real, "[Vice Patch]\r\nupdates=1\t; 0 = no request\r\n");
+    CHECK(!checksOff(dir, "Vice Patch"));
+    DeleteFileW(real.c_str());
+
+    // A UTF-16 file is not touched.
+    std::string utf16 = "\xFF\xFE[\0V\0";
+    writeAll(path, utf16);
+    CHECK(!organize());
+    CHECK(!vp::inifile::setValue(path, L"Vice Patch", L"vignette", 1));
+    CHECK(slurp(path) == utf16);
+    DeleteFileW(path.c_str());
+    RemoveDirectoryW(dir.c_str());
+}
+
 static void files() {
     CHECK(safeFileName("VicePatch.dll"));
     CHECK(!safeFileName("..\\x.dll") && !safeFileName("a/b") && !safeFileName("") && !safeFileName("x.old") && !safeFileName("x.new") && !safeFileName(".hidden"));
@@ -186,6 +314,8 @@ int main() {
     versions();
     json();
     crypto();
+    checksOffTest();
+    iniLayout();
     files();
     registry();
     notes();

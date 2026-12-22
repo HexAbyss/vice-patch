@@ -130,6 +130,8 @@ void setKept(Id id, int percent) {
     settings::setInt(kSection, kKeys[id], percent);
 }
 
+const wchar_t* key(Id id) { return kKeys[id]; }
+
 bool available() { return g_installed.load(); }
 
 const Feature feature = {"filters", init, tick};

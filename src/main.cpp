@@ -8,6 +8,7 @@
 #include "shared/diagnostic.h"
 #include "shared/feature.h"
 #include "shared/game.h"
+#include "settings_layout.h"
 #include "shared/gamestart.h"
 #include "shared/inputblock.h"
 #include "shared/log.h"
@@ -35,6 +36,7 @@ DWORD WINAPI run(LPVOID) {
     std::wstring dir = path;
     dir.resize(dir.find_last_of(L'\\') + 1);
     vp::openLog(dir.c_str());
+    vp::organizeSettings(dir);
 
     std::wstring locale = gameLocale();
     vp::log("Vice Patch %s started, language %ls", vp::update_feature::kVersion, locale.c_str());
