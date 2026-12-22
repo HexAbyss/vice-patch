@@ -181,23 +181,31 @@ void tabBar(Graphics& g, double s, const vp::mods_menu::page::View& v, vp::Devic
 }
 
 // The controls of the game's lists, at the right of a row. `x` is in 1080p units from the window's left, `s` scales to pixels.
-// A slider: a track with the share up to the handle in pink, and the number after it.
+// A slider, as the game draws it (measured at 1080p, in pixels): a bar 13.5 tall with a 1.5 outline, the share up to the handle in pink, and a
+// pink handle 6 wide and 21 tall whose outline is 1.5 above and below, 1.7 at the left and 2.1 at the right. The number comes after it.
 void slider(Graphics& g, double s, double y, double rowH, int value, int top, bool on, bool enabled, const FontFamily& seg, RECT& hit) {
-    double cy = y + rowH / 2, th = 14;
+    double cy = y + rowH / 2, th = 13.5;
     BYTE fade = enabled ? 255 : 110;
+    // The game's edges are smooth: its shapes sit on fractions of a pixel, which a hard-edged fill would round to whole pixels.
+    SmoothingMode smoothing = g.GetSmoothingMode();
+    PixelOffsetMode offset = g.GetPixelOffsetMode();
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetPixelOffsetMode(PixelOffsetModeHalf);
     RectF track((REAL)(g_c.trackX * s), (REAL)((cy - th / 2) * s), (REAL)(kTrackW * s), (REAL)(th * s));
-    SolidBrush rail(on ? Color(fade, 228, 224, 232) : Color(fade, 143, 118, 147));
-    g.FillRectangle(&rail, track);
-    double fill = kTrackW * value / (double)max(1, top);
+    double edge = 1.5 * s, fill = kTrackW * value / (double)max(1, top);
+    SolidBrush rim(Color(fade, 32, 32, 44));
+    g.FillRectangle(&rim, track);   // the outline is the bar itself, with the inside filled over it
+    RectF inner(track.X + (REAL)edge, track.Y + (REAL)edge, track.Width - (REAL)(2 * edge), track.Height - (REAL)(2 * edge));
+    SolidBrush rail(on ? Color(fade, 209, 196, 210) : Color(fade, 143, 118, 147));   // selected: what the game gets from white at a quarter over its backdrop (the page is partly see-through, so it is painted opaque)
+    g.FillRectangle(&rail, inner);
     SolidBrush pink(Color(fade, 253, 138, 180));
-    g.FillRectangle(&pink, (REAL)(g_c.trackX * s), (REAL)((cy - th / 2) * s), (REAL)(fill * s), (REAL)(th * s));
-    Pen rim(Color(fade, 52, 40, 62), (REAL)max(1.0, 1.5 * s));
-    g.DrawRectangle(&rim, track.X, track.Y, track.Width, track.Height);
-    if (fill > 0) g.DrawRectangle(&rim, track.X, track.Y, (REAL)(fill * s), track.Height);
-    double hx = (g_c.trackX + fill) * s;
-    SolidBrush stem(on ? Color(fade, 246, 226, 236) : Color(fade, 250, 214, 228));
-    g.FillRectangle(&stem, (REAL)(hx - 2.5 * s), (REAL)((cy - 12) * s), (REAL)(5 * s), (REAL)(24 * s));
-    g.DrawRectangle(&rim, (REAL)(hx - 2.5 * s), (REAL)((cy - 12) * s), (REAL)(5 * s), (REAL)(24 * s));
+    g.FillRectangle(&pink, inner.X, inner.Y, (REAL)max(0.0, fill * s - edge), inner.Height);
+    double hx = (g_c.trackX + fill - 3.2) * s, hy = (cy - 10.75) * s;   // the handle's top left corner
+    SolidBrush outline(Color(fade, 10, 0, 3));
+    g.FillRectangle(&outline, (REAL)hx, (REAL)hy, (REAL)(5.95 * s), (REAL)(21 * s));
+    g.FillRectangle(&pink, (REAL)(hx + 1.7 * s), (REAL)(hy + 1.5 * s), (REAL)(2.15 * s), (REAL)(18 * s));
+    g.SetSmoothingMode(smoothing);
+    g.SetPixelOffsetMode(offset);
     Font num(&seg, (REAL)(26 * s), FontStyleRegular, UnitPixel);
     StringFormat mid;
     mid.SetAlignment(StringAlignmentCenter);
