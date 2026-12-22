@@ -18,7 +18,6 @@ namespace {
 constexpr DWORD kStartDelayMs = 1000;        // the other mods have registered by then
 constexpr size_t kMaxManifest = 128 * 1024, kMaxFile = 64 * 1024 * 1024;
 constexpr long long kLaterSeconds = 24 * 60 * 60;
-constexpr wchar_t kOffSwitch[] = L"hexabyss-update.off";   // a file with this name in the mods folder turns the checks off
 
 struct FileInfo { std::string name, asset, sha256; size_t size; };
 struct Pending { Entry mod; std::string version, tag; Notes notes; std::vector<FileInfo> files; };
@@ -49,8 +48,6 @@ bool lowerHex64(const std::string& s) {
 }
 
 std::wstring wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }   // everything here is ASCII
-
-bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 long long laterOf(const Entry& e) {
     wchar_t buf[32];
@@ -145,7 +142,7 @@ DWORD WINAPI checkThread(void*) {
     int n = listMods(mods, kMaxEntries);
     std::vector<Pending> found;
     for (int i = 0; i < n; i++) {
-        if (exists(std::wstring(mods[i].dir) + kOffSwitch)) { log("update: %s: checks are off (%ls is in the folder)", mods[i].name, kOffSwitch); continue; }
+        if (checksOff(mods[i].dir, mods[i].name)) { log("update: %s: checks are off", mods[i].name); continue; }
         if (laterOf(mods[i]) > (long long)time(nullptr)) continue;
         Pending p;
         bool newer;
@@ -231,6 +228,7 @@ static DWORD WINAPI aheadThread(void*) {
 void prefetch(const Mod& mod) {
 #ifndef VP_UPDATE_FAKE
     if (g_ahead) return;
+    if (checksOff(mod.dir, mod.name)) { log("update: checks are off, no request is made"); return; }   // before anything is started: no thread, no connection
     g_ahead = new Ahead;
     g_ahead->mod = entryOf(mod);
     HANDLE t = CreateThread(nullptr, 0, aheadThread, nullptr, 0, nullptr);
@@ -243,7 +241,11 @@ void start(const Mod& mod) {
     Entry e = entryOf(mod);
     int role = registerMod(e);
     log("update: %s %s registered, %s", mod.name, mod.version, role == 1 ? "this one checks for updates" : role == 0 ? "another mod checks for updates" : "no shared block, no updates");
-    if (role == 1) { g_leader = true; run(checkThread, State::Checking); }
+    if (role == 1) {
+        g_leader = true;
+        if (checksOff(mod.dir, mod.name)) { log("update: checks are off, the update step is skipped"); g_checked = true; return; }   // no thread, no wait for it
+        run(checkThread, State::Checking);
+    }
 }
 
 bool isLeader() { return g_leader; }
