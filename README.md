@@ -12,7 +12,7 @@ Fixes and small additions for GTA VI on [Vodka](https://github.com/skuza-oss/vod
 
 No installer, no command prompt, no extra folder. To remove it, delete `VicePatch.dll`.
 
-Later versions can update themselves: the DLL checks for a new release when the game starts and, once the game has loaded, shows a full-screen page that asks before installing anything. To turn that off, put an empty file called `hexabyss-update.off` in the `mods` folder. [docs/UPDATING.md](docs/UPDATING.md) has the details.
+Later versions can update themselves: the DLL checks for a new release when the game starts and, once the game has loaded, shows a full-screen page that asks before installing anything. To turn that off, switch off "Check at startup" under Updates on the Mods page of the pause menu; no request is made after that. [docs/UPDATING.md](docs/UPDATING.md) has the details.
 
 ## What it does
 

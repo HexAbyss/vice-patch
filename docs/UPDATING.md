@@ -15,7 +15,7 @@ After an update that worked, the page offers once to open the repository in the 
 
 The files are checked before anything is replaced, and if anything fails the old files stay as they were.
 
-To turn all of this off, create an empty file named `hexabyss-update.off` in Vodka's `mods` folder. What you chose (the language, the "later" of each mod, whether the star was offered) is kept in `hexabyss-update.ini` in the same folder.
+To turn all of this off, open the Mods page from the pause menu and switch off "Check at startup" under Updates. It takes effect the next time the game starts, and then no request is made at all: the check is skipped before any connection is opened. The switch is `updates=0` in the `[Vice Patch]` section of `hexabyss-update.ini`, with the mod's other choices. What you chose (the language, the "later" of each mod, whether the star was offered) is kept in `hexabyss-update.ini` in the same folder.
 
 The only request made is to GitHub, so GitHub sees your IP address and a generic client name. Nothing else is sent.
 
