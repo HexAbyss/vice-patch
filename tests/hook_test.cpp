@@ -11,9 +11,11 @@
 namespace {
 using Fn = int (*)();
 Fn g_origA, g_origB;
-int g_a, g_b;
+int g_a, g_b, g_foreign;
 int detourA() { g_a++; return g_origA(); }
 int detourB() { g_b++; return g_origB(); }
+// Stands in for another mod's hook entry: it is what a foreign patch's jump reaches.
+int foreign() { g_foreign++; return 42; }
 
 // Committed executable blocks within a jump's reach of `at`: where a hook's island and trampoline live.
 int executableBlocksNear(uintptr_t at) {
@@ -62,6 +64,32 @@ int main() {
     int after = executableBlocksNear(reinterpret_cast<uintptr_t>(fn));
     if (after != before) { printf("failed writes left %d blocks behind\n", after - before); failed++; }
     VirtualFree(fn, 0, MEM_RELEASE);
+    // Another patch shape: the function starts with jmp[rip+0] and the hook's address after it (FF 25, imm64), as some mods
+    // write it. The hook is chained onto all the same, whether the address is the hook itself or a relay to it.
+    for (int shape = 0; shape < 2; shape++) {
+        auto* target = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        void* entry = reinterpret_cast<void*>(&foreign);
+        if (shape == 1) {   // a relay page: jmp[rip+0] to the hook, the address the patch holds
+            auto* relay = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+            relay[0] = 0xff; relay[1] = 0x25;
+            memset(relay + 2, 0, 4);
+            memcpy(relay + 6, &entry, 8);
+            entry = relay;
+        }
+        target[0] = 0xff; target[1] = 0x25;
+        memset(target + 2, 0, 4);
+        memcpy(target + 6, &entry, 8);
+        memset(target + 14, 0x90, 16);
+        g_a = g_foreign = 0;
+        g_origA = nullptr;
+        bool ok = vp::hook::installOrChain(reinterpret_cast<uintptr_t>(target), code, 6, reinterpret_cast<void*>(&detourA), reinterpret_cast<void**>(&g_origA));
+        int result = ok ? reinterpret_cast<Fn>(target)() : -1;
+        if (!ok || result != 42 || g_a != 1 || g_foreign != 1) {
+            printf("ff25 shape %d: installed %d, result %d, detours ran %d and foreign %d\n", shape, ok, result, g_a, g_foreign);
+            failed++;
+        }
+        VirtualFree(target, 0, MEM_RELEASE);
+    }
     if (failed) { printf("%d hook checks failed\n", failed); return 1; }
     printf("hook checks passed\n");
     return 0;
