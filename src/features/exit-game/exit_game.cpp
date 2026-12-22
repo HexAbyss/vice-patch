@@ -23,12 +23,15 @@ namespace {
 constexpr ULONGLONG kShowDelayMs = 200;
 constexpr ULONGLONG kHoldMs = 400;   // how long the last seen selection stands while the game's bar moves between rows
 constexpr ULONGLONG kForceMs = 10000;   // the game is ended if it has not closed this long after "yes"
+constexpr ULONGLONG kHookGraceMs = 1500;   // with the pause hooks in, the list is noted while the game builds it; the search waits for that first
 
 ULONGLONG g_openedAt, g_closeAt, g_selSeen;
 int g_sel = -1;   // the game's selected row, when last seen
 bool g_dialog;
 bool g_asked;   // the language was read for this opening of the menu
 bool g_explained;   // the log said why the list was not on screen, for this opening of the menu
+bool g_searched;    // the fallback search was started for this opening of the menu
+ULONGLONG g_searchAt;   // when it may start: the hooks get a moment to note the list the game is building
 bool g_shownLogged;   // how long the row took to appear was logged for this opening of the menu
 bool g_dimmed;   // the game's selected row is drawn plain, because ours is the lit one
 int g_focus = -1;   // the game's row the selection came from when one of our rows took it (first or last); -1 when none of ours is selected
@@ -98,6 +101,7 @@ void reset() {
     g_selSeen = 0;
     g_asked = false;
     g_explained = false;
+    g_searched = false;
     g_shownLogged = false;
 }
 
@@ -203,6 +207,12 @@ void tick(const Context& c) {
         if (!g_explained && c.now - g_openedAt > 300 && !pausemenu::alive()) {
             g_explained = true;
             pausemenu::explain();
+            g_searchAt = c.now + (pausehook::installed() ? kHookGraceMs : 0);
+        }
+        // The direct lookup is tried on every tick above; the search only runs once the hooks had their moment (or at once
+        // when they are not there to note the list).
+        if (g_explained && !g_searched && c.now >= g_searchAt && !pausemenu::alive()) {
+            g_searched = true;
             pausemenu::search();
         }
         return;
