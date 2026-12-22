@@ -13,5 +13,8 @@ struct NewFile {
 bool safeFileName(const std::string& name);   // letters, digits and . _ - only, no folders, not ending in .old or .new
 // Writes every file as <name>.new, then swaps them all in. If anything fails, what was done is undone and nothing has changed.
 bool replaceFiles(const std::wstring& dir, const std::vector<NewFile>& files, std::string& error);
+// Whether the player turned the update checks off for this mod: updates=0 in the mod's own section of hexabyss-update.ini (what the Mods
+// page sets, next to the mod's other choices). Nothing may reach the network when this is true.
+bool checksOff(const std::wstring& dir, const char* modName);   // dir with a trailing backslash; modName is the section ("Vice Patch")
 void removeLeftovers(const std::wstring& dir, const wchar_t* const* names);   // deletes <name>.old for each name in a null-ended list
 }

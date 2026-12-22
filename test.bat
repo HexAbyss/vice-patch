@@ -12,6 +12,6 @@ if not defined VCVARS ( echo Visual Studio's C++ compiler was not found. & exit 
 call "%VCVARS%" >nul
 :have_cl
 mkdir build\test 2>nul
-cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\update_test.exe" tests\update_test.cpp src\shared\update\version.cpp src\shared\update\json.cpp src\shared\update\crypto.cpp src\shared\update\files.cpp src\shared\update\registry.cpp src\shared\update\notes.cpp bcrypt.lib
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\update_test.exe" tests\update_test.cpp src\shared\update\version.cpp src\shared\update\json.cpp src\shared\update\crypto.cpp src\shared\update\files.cpp src\shared\inifile.cpp src\shared\update\registry.cpp src\shared\update\notes.cpp bcrypt.lib
 if errorlevel 1 exit /b 1
 build\test\update_test.exe
