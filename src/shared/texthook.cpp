@@ -86,12 +86,7 @@ bool install() {
     uintptr_t base = game::base();
     if (!base) return false;
     g_tried = true;
-    uint8_t now[sizeof kLookupBytes];
-    if (!game::copy(now, base + kLookup, sizeof now) || memcmp(now, kLookupBytes, sizeof now) != 0) {
-        log("texthook: the game's text lookup is not the expected one");
-        return false;
-    }
-    g_installed = hook::install(base + kLookup, kLookupBytes, 6, reinterpret_cast<void*>(&detour), reinterpret_cast<void**>(&g_original));
+    g_installed = hook::installOrChain(base + kLookup, kLookupBytes, 6, reinterpret_cast<void*>(&detour), reinterpret_cast<void**>(&g_original));
     log(g_installed ? "texthook: ready" : "texthook: the hook could not be installed");
     return g_installed;
 }

@@ -71,6 +71,8 @@ The DLL writes `VicePatch.log` next to itself, and keeps the one from the run be
 
 Visual Studio or the Build Tools with "Desktop development with C++", then `build.bat`. The DLL is `build\dist\VicePatch.dll`. The code is explained in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
+Mod authors who want to add a row to the pause menu can follow [docs/PAUSE-MENU-ROWS.md](docs/PAUSE-MENU-ROWS.md), so that rows of different mods work together.
+
 ## Contributing
 
 Found something wrong in the game on Vodka? Open an issue. Know how to fix it? Send a pull request. Both are welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Also see [SUPPORT.md](SUPPORT.md) and [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).

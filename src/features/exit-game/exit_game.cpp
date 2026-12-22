@@ -48,13 +48,12 @@ Keys readKeys() {
 // rows do. When the game's functions are not the expected ones the rows are drawn over the game instead (shared/pausehook.cpp).
 bool g_native, g_nativeTried;
 std::atomic<int> g_activate{-1};   // 0 Mods, 1 Exit: the row Accept was pressed on, read by the loop
-constexpr int kNativeRows = 6;     // the index of our first row in the game's list
 
 // Runs on the game's thread for each press of Accept. On one of our rows it is ours, and the game never sees it.
 bool acceptOnOurRow() {
-    int sel = pausemenu::selectedRow();
-    if (sel < kNativeRows || sel >= kNativeRows + 2) return false;
-    g_activate = sel - kNativeRows;
+    int row = pausehook::ownRow(pausemenu::selectedRow());
+    if (row < 0) return false;
+    g_activate = row;
     return true;
 }
 
