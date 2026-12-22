@@ -372,6 +372,8 @@ bool addRows(const Row* rows, int count) {
     return true;
 }
 
+bool installed() { return g_installed; }
+
 bool nativeRows() { return g_rowsOn; }
 
 void refreshLabels() {

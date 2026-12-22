@@ -8,6 +8,7 @@ namespace vp::pausehook {
 struct Row { uint32_t label; int icon; };
 
 bool install();       // hooks the two game functions; false when the game build differs or a hook fails (nothing is changed then)
+bool installed();     // install() worked: the pause list is noted as the game builds it, so it never has to be searched for
 bool addRows(const Row* rows, int count);   // 1 to 4 rows after the game's sixth in every pause list it builds from now on; false (nothing changed) when the game build differs
 void refreshLabels();                       // our rows of the list built last ask for their texts again (call only while the list still stands)
 bool nativeRows();                          // addRows worked

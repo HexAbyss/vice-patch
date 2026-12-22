@@ -81,9 +81,15 @@ bool install(uintptr_t target, const uint8_t* expected, size_t stolen, void* det
     return false;
 }
 
+// Whether the bytes at a hooked function's start are a jump another mod put there: E9 rel32, or jmp[rip+0] with the hook's
+// address after it.
+bool isJumpHead(const uint8_t* seen) {
+    return seen[0] == 0xe9 || (seen[0] == 0xff && seen[1] == 0x25 && !seen[2] && !seen[3] && !seen[4] && !seen[5]);
+}
+
 bool installChained(uintptr_t target, const uint8_t* seen, void* detour, void* callInstead, void** original) {
     auto* code = reinterpret_cast<uint8_t*>(target);
-    if (seen[0] != 0xe9) { vp::log("hook: the code at %p is not a jump to chain onto", code); return false; }
+    if (!isJumpHead(seen)) { vp::log("hook: the code at %p is not a jump to chain onto", code); return false; }
     auto* mem = islandFor(target, detour);
     if (!mem) return false;
     *original = callInstead;
@@ -100,12 +106,19 @@ bool readBytes(uint8_t* dst, uintptr_t at, size_t n) {
 }
 
 // The entry a jump that starts `head` (read from `at`) reaches: the jump's target, through a jmp[rip+0] relay when there is one. 0 when
-// `head` does not start with a jump.
+// `head` does not start with a jump. Two shapes count: E9 rel32, and jmp[rip+0] with the address after it written at the start itself
+// (FF 25 00000000, then the imm64) — the way some mods patch a function's first bytes.
 uintptr_t jumpTarget(uintptr_t at, const uint8_t* head) {
-    int32_t rel = 0;
-    if (head[0] != 0xe9) return 0;
-    memcpy(&rel, head + 1, 4);
-    uintptr_t to = at + 5 + rel;
+    uintptr_t to = 0;
+    if (head[0] == 0xe9) {
+        int32_t rel = 0;
+        memcpy(&rel, head + 1, 4);
+        to = at + 5 + rel;
+    } else if (head[0] == 0xff && head[1] == 0x25 && !head[2] && !head[3] && !head[4] && !head[5]) {
+        memcpy(&to, head + 6, 8);
+    } else {
+        return 0;
+    }
     uint8_t relay[14];
     if (readBytes(relay, to, 14) && relay[0] == 0xff && relay[1] == 0x25 && !relay[2] && !relay[3] && !relay[4] && !relay[5]) {
         uintptr_t hook;
@@ -119,8 +132,8 @@ uintptr_t jumpTarget(uintptr_t at, const uint8_t* head) {
 namespace vp::hook {
 bool installOrChain(uintptr_t target, const uint8_t* expected, size_t stolen, void* detour, void** original) {
     for (int attempt = 0; attempt < 20; attempt++) {
-        uint8_t head[8];
-        if (!readBytes(head, target, 8)) return false;
+        uint8_t head[16];   // a jmp[rip+0] patch is 14 bytes: the whole address has to be read to follow it
+        if (!readBytes(head, target, sizeof head)) return false;
         bool done;
         if (memcmp(head, expected, stolen < 8 ? stolen : 8) == 0) {
             done = install(target, expected, stolen, detour, original);
