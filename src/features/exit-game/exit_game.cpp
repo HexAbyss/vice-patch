@@ -51,6 +51,9 @@ Keys readKeys() {
 // rows do. When the game's functions are not the expected ones the rows are drawn over the game instead (shared/pausehook.cpp).
 bool g_native, g_nativeTried;
 std::atomic<int> g_activate{-1};   // 0 Mods, 1 Exit: the row Accept was pressed on, read by the loop
+std::atomic<bool> g_viseLinked{false};   // a VISE shim plugin took over the pause rows
+
+bool viseLinked() { return g_viseLinked.load(); }
 
 // Runs on the game's thread for each press of Accept. On one of our rows it is ours, and the game never sees it.
 bool acceptOnOurRow() {
@@ -74,6 +77,13 @@ void nativeTexts(const strings::Text& text) {
 void nativeSetup(const Context& c) {
     if (!game::base()) return;   // the game is not known yet: tried again on the next tick
     g_nativeTried = true;
+    if (viseLinked()) {   // the VISE shim registers the rows itself; ours stay out of the game's list
+        g_native = true;
+        pausehook::install();   // the list is still noted as it is built; the shim's rows get their icons there
+        if (texthook::install()) nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
+        log("exit-game: the pause rows are VISE's");
+        return;
+    }
     if (!pausehook::install() || !texthook::install()) return;
     nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
     const pausehook::Row rows[2] = {{texthook::hash(0), 1}, {texthook::hash(1), 2}};
@@ -279,6 +289,20 @@ void tick(const Context& c) {
     if (!g_shownLogged) { g_shownLogged = true; log("exit-game: the row is up %llu ms after the menu opened", shown); }
 }
 }  // namespace
+
+// Called by the VISE shim plugin (plugins/*.asi) once it has registered our pause rows through the host API; the
+// entry handle ids let the row widgets be found for their icons (a row's text label is id + an offset in pausehook).
+extern "C" {
+__declspec(dllexport) void vp_vise_shim_link(uint32_t modsId, uint32_t exitId) {
+    g_viseLinked = true;
+    pausehook::viseRows(modsId, exitId);
+}
+
+// Called by the shim when one of its pause entries is selected: 0 Mods, 1 Exit.
+__declspec(dllexport) void vp_vise_activate(int row) {
+    if (row >= 0 && row <= 1) g_activate = row;
+}
+}  // extern "C"
 
 const Feature feature = {"exit-game", init, tick};
 }  // namespace vp::exit_game
