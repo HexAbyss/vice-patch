@@ -14,6 +14,19 @@ Fn g_origA, g_origB;
 int g_a, g_b;
 int detourA() { g_a++; return g_origA(); }
 int detourB() { g_b++; return g_origB(); }
+
+// Committed executable blocks within a jump's reach of `at`: where a hook's island and trampoline live.
+int executableBlocksNear(uintptr_t at) {
+    int n = 0;
+    uintptr_t from = at > 0x70000000 ? at - 0x70000000 : 0, to = at + 0x70000000;
+    for (uintptr_t p = from; p < to;) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery(reinterpret_cast<void*>(p), &mbi, sizeof mbi)) break;
+        if (mbi.State == MEM_COMMIT && mbi.Protect == PAGE_EXECUTE_READWRITE) n++;
+        p = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    }
+    return n;
+}
 }  // namespace
 
 int main() {
@@ -37,7 +50,19 @@ int main() {
         }
         VirtualFree(fn, 0, MEM_RELEASE);
     }
-    if (failed) { printf("%d of 300 rounds failed\n", failed); return 1; }
+    // A write that does not land leaves nothing behind: the memory made for it is given back.
+    auto* fn = static_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    const uint8_t jump[8] = {0xE9, 0x10, 0, 0, 0, 0xCC, 0xCC, 0xCC};
+    memcpy(fn, jump, sizeof jump);
+    uint8_t stale[8] = {0xE9, 0x20, 0, 0, 0, 0xCC, 0xCC, 0xCC};   // bytes the code no longer has
+    void* original = nullptr;
+    int before = executableBlocksNear(reinterpret_cast<uintptr_t>(fn));
+    for (int i = 0; i < 50; i++)
+        if (vp::hook::installChained(reinterpret_cast<uintptr_t>(fn), stale, reinterpret_cast<void*>(&detourA), nullptr, &original)) { printf("a stale write landed\n"); failed++; }
+    int after = executableBlocksNear(reinterpret_cast<uintptr_t>(fn));
+    if (after != before) { printf("failed writes left %d blocks behind\n", after - before); failed++; }
+    VirtualFree(fn, 0, MEM_RELEASE);
+    if (failed) { printf("%d hook checks failed\n", failed); return 1; }
     printf("hook checks passed\n");
     return 0;
 }
