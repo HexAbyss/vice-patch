@@ -54,6 +54,7 @@ A "Mods" row sits above "Exit game" at the end of the pause menu. Confirming it 
 
 - Up and down move between rows, left and right change a value (held, they repeat), the shoulder buttons or Q and E change mod, the X button or key puts the row back to its default, and Back closes the page.
 - Everything is also clickable. The page has sliders, switches, choices and radios, in the game's style.
+- Vice Patch's tab has the screen filters and, under them, "Check at startup" (Updates). The choices are kept in `hexabyss-update.ini`, which explains each one in comments if you prefer to edit it by hand.
 - The page is in the game's language and covers the pause menu while it is open; the game gets no input meanwhile.
 
 Details: [src/features/mods-menu/README.md](../src/features/mods-menu/README.md).
