@@ -60,9 +60,12 @@ void removeLeftovers(const std::wstring& dir, const wchar_t* const* names) {
 }
 
 bool checksOff(const std::wstring& dir, const char* modName) {
-    wchar_t value[8];
+    wchar_t value[64];
     std::wstring section(modName, modName + strlen(modName));   // names are ASCII
-    GetPrivateProfileStringW(section.c_str(), settings::kUpdatesKey, L"", value, 8, (dir + settings::kFile).c_str());
-    return !wcscmp(value, L"0");   // only a plain 0 turns it off: the file is the player's to edit, anything else counts as not set
+    GetPrivateProfileStringW(section.c_str(), settings::kUpdatesKey, L"", value, 64, (dir + settings::kFile).c_str());
+    std::wstring text = value;
+    text.resize(text.find(L';') == std::wstring::npos ? text.size() : text.find(L';'));   // the explanation after the value is not part of it
+    while (!text.empty() && (text.back() == L' ' || text.back() == L'\t')) text.pop_back();
+    return text == L"0";   // only a plain 0 turns it off: the file is the player's to edit, anything else counts as not set
 }
 }  // namespace vp::update

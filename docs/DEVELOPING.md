@@ -55,7 +55,7 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 | `lastinput.cpp` | Vodka's byte that says which kind of device was used last: only written, so the game's prompts follow the device found by `devices.cpp` |
 | `gamestart.cpp` | when the game has started (the HUD component of its opening shows, read from the game's memory), which begins the startup blocks, and whether the opening is on |
 | `settings.cpp` | what the player chose, in `hexabyss-update.ini` in the mods folder: the language, the star offer and each mod's own numbers |
-| `inifile.cpp` | lays out a section of that file with a comment above each group of settings and each filter, so it can be edited by hand; `src/settings_layout.cpp` lists the groups of the Vice Patch section (a feature that keeps a new setting there adds its group) and `main.cpp` runs it once at the start |
+| `inifile.cpp` | lays out a section of that file with a title and a description above each group of settings and an explanation after each value, so it can be edited by hand (`setValue` keeps that explanation when a value changes); `src/settings_layout.cpp` lists the groups of the Vice Patch section (a feature that keeps a new setting there adds its group) and `main.cpp` runs it once at the start |
 | `ui.cpp` | the game's heading font, the bottom bar's prompts and the keys and buttons that answer them |
 | `question.cpp` | the question panel in the game's style, with its answers, used by Exit game and the updater |
 | `layered.h` | placing a transparent window over the game's 1080p layout, and drawing into it |

@@ -1,6 +1,7 @@
 #include "settings.h"
 #include <windows.h>
 #include <cstring>
+#include "shared/inifile.h"
 #include "shared/log.h"
 
 namespace vp::settings {
@@ -32,6 +33,7 @@ int getInt(const wchar_t* section, const wchar_t* key, int fallback, int low, in
 }
 
 void setInt(const wchar_t* section, const wchar_t* key, int value) {
+    if (inifile::setValue(file(), section, key, value)) return;   // keeps the explanation written after the value
     wchar_t text[16];
     swprintf(text, 16, L"%d", value);
     WritePrivateProfileStringW(section, key, text, file().c_str());
