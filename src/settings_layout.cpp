@@ -10,7 +10,7 @@ namespace vp {
 void organizeSettings(const std::wstring& dir) {
     using inifile::Block;
     using inifile::Key;
-    const Key updates[] = {{settings::kUpdatesKey, 1, nullptr}};
+    const Key updates[] = {{settings::kUpdatesKey, 1, "1 = look (the default), 0 = make no request at all. It counts from the next time the game starts."}};
     const Key filter[] = {
         {filters::key(filters::Vignette), 100, "The dark edges and the darker top of the screen."},
         {filters::key(filters::ColourFilter), 100, "The warm yellow-green tint over the picture."},
@@ -19,8 +19,7 @@ void organizeSettings(const std::wstring& dir) {
         {filters::key(filters::HeatHaze), 100, "The shimmer over hot roads and ground in the sun."},
     };
     const Block blocks[] = {
-        {"Updates\nWhether the mod looks for a new version when the game starts. This is also a switch on the Mods page.\n"
-         "1 = look (the default), 0 = make no request at all. It counts from the next time the game starts.", updates, 1},
+        {"Updates\nWhether the mod looks for a new version when the game starts. This is also a switch on the Mods page.", updates, 1},
         {"Screen filters\nHow much of each of the game's screen effects is kept, from 0 (removed) to 100 (the game's own, the default).\n"
          "These are also sliders on the Mods page.", filter, filters::Count},
     };
