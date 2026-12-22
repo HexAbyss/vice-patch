@@ -76,7 +76,9 @@ bool install(uintptr_t target, const uint8_t* expected, size_t stolen, void* det
     absoluteJump(tramp + stolen, target + stolen);
     FlushInstructionCache(GetCurrentProcess(), mem, 64);
     *original = tramp;
-    return writeJump(code, mem, seen);
+    if (writeJump(code, mem, seen)) return true;
+    VirtualFree(mem, 0, MEM_RELEASE);   // nothing points here: the write did not land
+    return false;
 }
 
 bool installChained(uintptr_t target, const uint8_t* seen, void* detour, void* callInstead, void** original) {
@@ -85,7 +87,9 @@ bool installChained(uintptr_t target, const uint8_t* seen, void* detour, void* c
     auto* mem = islandFor(target, detour);
     if (!mem) return false;
     *original = callInstead;
-    return writeJump(code, mem, seen);
+    if (writeJump(code, mem, seen)) return true;
+    VirtualFree(mem, 0, MEM_RELEASE);   // nothing points here: the write did not land
+    return false;
 }
 }  // namespace vp::hook
 
