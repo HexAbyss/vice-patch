@@ -15,3 +15,17 @@ mkdir build\test 2>nul
 cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\update_test.exe" tests\update_test.cpp src\shared\update\version.cpp src\shared\update\json.cpp src\shared\update\crypto.cpp src\shared\update\files.cpp src\shared\update\registry.cpp src\shared\update\notes.cpp bcrypt.lib
 if errorlevel 1 exit /b 1
 build\test\update_test.exe
+if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\hook_test.exe" tests\hook_test.cpp src\shared\hook.cpp src\shared\log.cpp
+if errorlevel 1 exit /b 1
+build\test\hook_test.exe
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\pausehook_test.exe" tests\pausehook_test.cpp src\shared\hook.cpp src\shared\game.cpp src\shared\log.cpp
+if errorlevel 1 exit /b 1
+build\test\pausehook_test.exe
+mkdir build\test\ex build\test\mm build\test\up 2>nul
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\ex\\" /c src\features\exit-game\strings.cpp
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\mm\\" /c src\features\mods-menu\strings.cpp
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\up\\" /c src\features\update\strings.cpp
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\text_test.exe" tests\text_test.cpp build\test\ex\strings.obj build\test\mm\strings.obj build\test\up\strings.obj src\shared\gamelang.cpp src\shared\settings.cpp src\shared\game.cpp src\shared\log.cpp
+if errorlevel 1 exit /b 1
+build\test\text_test.exe
