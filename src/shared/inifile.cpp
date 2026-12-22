@@ -29,10 +29,12 @@ std::vector<std::string> split(const std::string& text) {
 }
 bool isComment(const std::string& t) { return t.empty() || t[0] == ';' || t[0] == '#' || t.compare(0, 2, "//") == 0; }
 
-void comment(std::vector<std::string>& out, const char* text) {   // each line of text as a ; line
+// Each line of text as a ; line; with `title`, the first one is the group's name, marked with a bullet.
+void comment(std::vector<std::string>& out, const char* text, bool title) {
     std::string t = text, line;
+    bool first = true;
     for (size_t i = 0; i <= t.size(); i++) {
-        if (i == t.size() || t[i] == '\n') { out.push_back("; " + line); line.clear(); }
+        if (i == t.size() || t[i] == '\n') { out.push_back(std::string("; ") + (title && first ? "\xE2\x80\xA2 " : "") + line); line.clear(); first = false; }
         else line += t[i];
     }
 }
@@ -61,7 +63,7 @@ bool organize(const std::wstring& path, const char* section, const Block* blocks
     std::vector<bool> present(known.size(), false);
     std::vector<std::string> others;
     bool marked = false;
-    std::string marker = std::string("; ") + std::string(blocks[0].comment).substr(0, std::string(blocks[0].comment).find('\n'));
+    std::string marker = std::string("; \xE2\x80\xA2 ") + std::string(blocks[0].comment).substr(0, std::string(blocks[0].comment).find('\n'));
     for (size_t i = begin + 1; i < end; i++) {
         std::string t = trim(all[i]);
         if (t == marker) marked = true;
@@ -70,7 +72,7 @@ bool organize(const std::wstring& path, const char* section, const Block* blocks
         std::string name = eq == std::string::npos ? "" : trim(t.substr(0, eq));
         size_t at = 0;
         while (at < known.size() && !sameName(known[at], name)) at++;
-        if (at < known.size()) { if (!present[at]) { present[at] = true; values[at] = trim(t.substr(eq + 1)); } }
+        if (at < known.size()) { if (!present[at]) { present[at] = true; values[at] = valueOf(t.substr(eq + 1)); } }
         else others.push_back(all[i]);
     }
     bool complete = begin < all.size() && marked;
@@ -80,17 +82,17 @@ bool organize(const std::wstring& path, const char* section, const Block* blocks
     std::vector<std::string> sec{header, ""};
     size_t n = 0;
     for (int b = 0; b < count; b++) {
-        comment(sec, blocks[b].comment);
-        if (blocks[b].count && blocks[b].keys[0].note) sec.push_back("");   // the group's text apart from the first key's
+        comment(sec, blocks[b].comment, true);
+        sec.push_back("");
         for (int k = 0; k < blocks[b].count; k++, n++) {
             const Key& key = blocks[b].keys[k];
-            if (key.note) comment(sec, key.note);
-            sec.push_back(known[n] + "=" + (present[n] ? values[n] : std::to_string(key.def)));
+            sec.push_back(known[n] + "=" + (present[n] ? values[n] : std::to_string(key.def)) + (key.note ? std::string("\t; ") + key.note : ""));
         }
         sec.push_back("");
     }
     if (!others.empty()) {
-        comment(sec, otherNote);
+        comment(sec, otherNote, true);
+        sec.push_back("");
         sec.insert(sec.end(), others.begin(), others.end());
     } else sec.pop_back();
 
@@ -117,5 +119,41 @@ bool organize(const std::wstring& path, const char* section, const Block* blocks
     { std::ofstream o(temp, std::ios::binary | std::ios::trunc); o.write(text.data(), static_cast<std::streamsize>(text.size())); if (!o) { o.close(); DeleteFileW(temp.c_str()); return false; } }
     if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileW(temp.c_str()); return false; }
     return true;
+}
+
+std::string valueOf(const std::string& afterEquals) {
+    size_t semi = afterEquals.find(';');
+    return trim(semi == std::string::npos ? afterEquals : afterEquals.substr(0, semi));
+}
+
+bool setValue(const std::wstring& path, const wchar_t* section, const wchar_t* key, int value) {
+    std::string raw;
+    { std::ifstream in(path, std::ios::binary); if (in) raw.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()); }
+    if (raw.size() >= 2 && (((uint8_t)raw[0] == 0xFF && (uint8_t)raw[1] == 0xFE) || ((uint8_t)raw[0] == 0xFE && (uint8_t)raw[1] == 0xFF))) return false;
+    const std::string header = std::string("[") + narrow(section) + "]", name = narrow(key);
+    bool inside = false;
+    for (size_t at = 0; at < raw.size();) {
+        size_t nl = raw.find('\n', at), stop = nl == std::string::npos ? raw.size() : nl;
+        std::string line = raw.substr(at, stop - at);
+        std::string t = trim(line);
+        if (!t.empty() && t[0] == '[') inside = sameName(t, header);
+        else if (inside && !isComment(t)) {
+            size_t eq = line.find('=');
+            if (eq != std::string::npos && sameName(trim(line.substr(0, eq)), name)) {
+                size_t semi = line.find(';', eq);
+                size_t gap = semi == std::string::npos ? std::string::npos : line.find_last_not_of(" \t", semi - 1);
+                std::string keep = semi == std::string::npos ? std::string(line.size() && line.back() == '\r' ? "\r" : "") : line.substr(gap == std::string::npos || gap < eq ? eq + 1 : gap + 1);
+                std::string fresh = line.substr(0, eq + 1) + std::to_string(value) + keep;
+                std::string text = raw.substr(0, at) + fresh + raw.substr(stop);
+                std::wstring temp = path + L".new";
+                { std::ofstream o(temp, std::ios::binary | std::ios::trunc); o.write(text.data(), static_cast<std::streamsize>(text.size())); if (!o) { o.close(); DeleteFileW(temp.c_str()); return false; } }
+                if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileW(temp.c_str()); return false; }
+                return true;
+            }
+        }
+        if (nl == std::string::npos) break;
+        at = nl + 1;
+    }
+    return false;
 }
 }  // namespace vp::inifile

@@ -153,7 +153,7 @@ static void writeAll(const std::wstring& p, const std::string& text) {
 }
 static bool has(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
 
-// The INI is laid out with comments for a person who edits it by hand, and what the game writes into it afterwards keeps that layout.
+// The INI is laid out with an explanation for a person who edits it by hand, and what the game writes into it keeps that layout.
 static void iniLayout() {
     using vp::inifile::Block;
     using vp::inifile::Key;
@@ -164,47 +164,70 @@ static void iniLayout() {
     CreateDirectoryW(dir.c_str(), nullptr);
     std::wstring path = dir + L"layout.ini";
     DeleteFileW(path.c_str());
-    const Key updates[] = {{L"updates", 1, nullptr}};
+    const Key updates[] = {{L"updates", 1, "1 = on."}};
     const Key filter[] = {{L"vignette", 100, "The dark edges."}, {L"filmGrain", 100, "The grain."}};
     const Block blocks[] = {{"Updates\nWhether to look for a new version.", updates, 1}, {"Screen filters\nFrom 0 to 100.", filter, 2}};
     auto organize = [&] { return vp::inifile::organize(path, "Vice Patch", blocks, 2, "Kept by the mod\nlater and star."); };
+    const char* dot = "\xE2\x80\xA2";   // the bullet before a group's name
 
     // The file as it was before: one section with the keys in a row, another mod's section around it.
-    writeAll(path, "[Other]\r\nlater=5\r\n\r\n[Vice Patch]\r\nupdates=0\r\nvignette=0\r\nlater=1700000000\r\nstar=1\r\nfilmGrain=20\r\n\r\n[Last]\r\nx=1\r\n");
+    writeAll(path, "[Other]\r\nlater=5\r\nvignette=9\r\n\r\n[Vice Patch]\r\nupdates=0\r\nvignette=0\r\nlater=1700000000\r\nstar=1\r\nfilmGrain=20\r\n\r\n[Last]\r\nx=1\r\n");
     CHECK(organize());
     std::string text = slurp(path);
-    CHECK(has(text, "[Vice Patch]\r\n\r\n; Updates\r\n; Whether to look for a new version.\r\nupdates=0\r\n\r\n; Screen filters\r\n; From 0 to 100.\r\n\r\n; The dark edges.\r\nvignette=0\r\n"));
-    CHECK(has(text, "; The dark edges.\r\nvignette=0\r\n; The grain.\r\nfilmGrain=20\r\n"));   // the values the file had are kept
-    CHECK(has(text, "; Kept by the mod\r\n; later and star.\r\nlater=1700000000\r\nstar=1\r\n"));      // what is not a known key goes last
-    CHECK(has(text, "[Other]\r\nlater=5\r\n\r\n[Vice Patch]") && has(text, "star=1\r\n\r\n[Last]\r\nx=1\r\n"));   // the other sections are as they were
+    CHECK(has(text, (std::string("[Vice Patch]\r\n\r\n; ") + dot + " Updates\r\n; Whether to look for a new version.\r\n\r\nupdates=0\t; 1 = on.\r\n\r\n; " + dot +
+                     " Screen filters\r\n; From 0 to 100.\r\n\r\nvignette=0\t; The dark edges.\r\nfilmGrain=20\t; The grain.\r\n").c_str()));   // values kept, each key explained
+    CHECK(has(text, (std::string("; ") + dot + " Kept by the mod\r\n; later and star.\r\n\r\nlater=1700000000\r\nstar=1\r\n").c_str()));   // what is not a known key goes last
+    CHECK(has(text, "[Other]\r\nlater=5\r\nvignette=9\r\n\r\n[Vice Patch]") && has(text, "star=1\r\n\r\n[Last]\r\nx=1\r\n"));   // the other sections are as they were
     CHECK(!organize());                                       // already laid out: nothing is written again
     CHECK(slurp(path) == text);
 
-    // The game writes a value with the Windows INI calls: the comments and the order stay.
-    WritePrivateProfileStringW(L"Vice Patch", L"vignette", L"70", path.c_str());
-    WritePrivateProfileStringW(L"Vice Patch", L"updates", L"1", path.c_str());
+    // A value is set without losing the explanation after it, and only in its own section.
+    CHECK(vp::inifile::setValue(path, L"Vice Patch", L"vignette", 70));
+    CHECK(vp::inifile::setValue(path, L"Vice Patch", L"updates", 1));
     std::string after = slurp(path);
-    CHECK(has(after, "; The dark edges.\r\nvignette=70\r\n") && has(after, "; Updates\r\n; Whether to look for a new version.\r\nupdates=1\r\n"));
+    CHECK(has(after, "vignette=70\t; The dark edges.\r\n") && has(after, "updates=1\t; 1 = on.\r\n"));
+    CHECK(has(after, "[Other]\r\nlater=5\r\nvignette=9\r\n"));
+    CHECK(GetPrivateProfileIntW(L"Vice Patch", L"vignette", -1, path.c_str()) == 70);   // the Windows calls still read the number
+    CHECK(vp::inifile::valueOf(" 70\t; The dark edges.") == "70" && vp::inifile::valueOf("5") == "5" && vp::inifile::valueOf(" ; x") == "");
     CHECK(!organize());
+    CHECK(!vp::inifile::setValue(path, L"Vice Patch", L"nothere", 1));       // not there: the caller writes it the usual way
+    CHECK(!vp::inifile::setValue(path, L"Nowhere", L"vignette", 1));
+    CHECK(!vp::inifile::setValue(dir + L"missing.ini", L"Vice Patch", L"vignette", 1));
+    CHECK(slurp(path) == after);
 
-    // A key that is missing comes back with its default, and a comment a person added elsewhere is not touched while all is there.
+    // A key that is missing comes back with its default.
     WritePrivateProfileStringW(L"Vice Patch", L"filmGrain", nullptr, path.c_str());
     CHECK(organize());
-    CHECK(has(slurp(path), "; The grain.\r\nfilmGrain=100\r\n"));
+    CHECK(has(slurp(path), "filmGrain=100\t; The grain.\r\n") && has(slurp(path), "vignette=70\t; The dark edges."));
 
-    // No file, no section: the section is made. An empty section too.
+    // The first layout (the comments above each key) becomes this one, with the values it had.
+    writeAll(path, "[Vice Patch]\r\n\r\n; Updates\r\n; Whether to look for a new version.\r\nupdates=0\r\n\r\n; Screen filters\r\n; From 0 to 100.\r\n; The dark edges.\r\nvignette=30\r\n; The grain.\r\nfilmGrain=40\r\n");
+    CHECK(organize());
+    text = slurp(path);
+    CHECK(has(text, "updates=0\t; 1 = on.") && has(text, "vignette=30\t; The dark edges.") && has(text, "filmGrain=40\t; The grain.") && !has(text, "; The dark edges.\r\nvignette"));
+
+    // No file, no section: the section is made.
     DeleteFileW(path.c_str());
     CHECK(organize());
-    CHECK(has(slurp(path), "[Vice Patch]\r\n\r\n; Updates\r\n") && has(slurp(path), "updates=1\r\n") && has(slurp(path), "vignette=100\r\n"));
-    CHECK(!has(slurp(path), "Kept by the mod"));            // nothing else to keep: no empty note
-    writeAll(path, "[Alone]\r\na=1");                        // no newline at the end
+    CHECK(has(slurp(path), (std::string("[Vice Patch]\r\n\r\n; ") + dot + " Updates\r\n").c_str()) && has(slurp(path), "updates=1\t; 1 = on.\r\n") && has(slurp(path), "vignette=100\t;"));
+    CHECK(!has(slurp(path), "Kept by the mod"));              // nothing else to keep: no empty note
+    writeAll(path, "[Alone]\r\na=1");                          // no newline at the end
     CHECK(organize());
     CHECK(has(slurp(path), "[Alone]\r\na=1\r\n\r\n[Vice Patch]\r\n"));
+
+    // The switch is read with the explanation after it left out.
+    std::wstring real = dir + vp::settings::kFile;
+    writeAll(real, "[Vice Patch]\r\nupdates=0\t; 1 = look, 0 = no request\r\n");
+    CHECK(checksOff(dir, "Vice Patch"));
+    writeAll(real, "[Vice Patch]\r\nupdates=1\t; 0 = no request\r\n");
+    CHECK(!checksOff(dir, "Vice Patch"));
+    DeleteFileW(real.c_str());
 
     // A UTF-16 file is not touched.
     std::string utf16 = "\xFF\xFE[\0V\0";
     writeAll(path, utf16);
     CHECK(!organize());
+    CHECK(!vp::inifile::setValue(path, L"Vice Patch", L"vignette", 1));
     CHECK(slurp(path) == utf16);
     DeleteFileW(path.c_str());
     RemoveDirectoryW(dir.c_str());
