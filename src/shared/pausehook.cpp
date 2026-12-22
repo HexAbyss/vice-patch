@@ -94,16 +94,17 @@ void* childAt(void* node, int index) {
     return c;
 }
 
-// The list's source: seven children, the first six rows with children of their own, the last a stack panel. The parser is given
-// every array of every file the game loads, so most calls end at the first check.
+// The list's source: the first six children rows with children of their own, the last a stack panel, and any rows other mods added
+// between them. The parser is given every array of every file the game loads, so most calls end at the first check.
 bool isListSource(void* element) {
     __try {
-        if (childCount(element) != 7) return false;
+        int n = childCount(element);
+        if (n < 7) return false;
         for (int i = 0; i < 6; i++) {
             void* row = childAt(element, i);
             if (!row || childCount(row) == 0) return false;
         }
-        void* stack = childAt(element, 6);
+        void* stack = childAt(element, n - 1);
         if (!stack || childCount(stack) == 0) return false;
         void* attr = g_findAttr(stack, "type");   // kind 0 = a string value
         if (!attr || rd<uint8_t>(attr, 0x10) != 0) return false;
@@ -122,53 +123,68 @@ bool isStack(void* node) {
     return type && strcmp(type, "rage__fwuiStackPanel") == 0;
 }
 
-// The game finds a row's focus and commands by the name its source gives it, so each copy needs a name of its own. The name is text in a
-// buffer the copy owns, so the last two characters are overwritten in place, with "~" and the number of the copy.
-bool renameCopy(void* source, void* copy, int number) {
-    auto find = [](void* row, char*& bytes, uint32_t& size, uint32_t& room) {
-        int n = 0;
-        for (void* c = rd<void*>(row, kSourceFirst); c && n < 64; c = rd<void*>(c, kSourceNext), n++) {
-            const char* tag = rd<const char*>(c, 0);
-            if (!tag || strcmp(tag, "Name") != 0) continue;
-            if (!(rd<uint8_t>(c, 0x1a) & 0x20)) return false;   // the text is not held in a buffer of its own
-            bytes = rd<char*>(c, 0x50);
-            size = rd<uint32_t>(c, 0x58);
-            room = rd<uint32_t>(c, 0x5c);
-            return bytes && size >= 4 && size <= 256 && room >= size && bytes[size - 1] == 0;
-        }
-        return false;
-    };
-    char *from = nullptr, *to = nullptr;
-    uint32_t fromSize = 0, toSize = 0, fromRoom = 0, toRoom = 0;
-    if (!find(source, from, fromSize, fromRoom) || !find(copy, to, toSize, toRoom) || from == to || fromSize != toSize) return false;
-    to[toSize - 3] = '~';
-    to[toSize - 2] = static_cast<char>('0' + number % 10);
-    return true;
+// The game finds a row's focus and commands by the name its source gives it, so each copy needs a name of its own: two rows with one
+// name are lit together. The name is text in a buffer the copy owns, so its last two characters are overwritten in place, with "~" and
+// a letter that no other row of the list uses (other mods name their copies too, "~1" being a likely choice).
+bool nameOf(void* row, char*& bytes, uint32_t& size, uint32_t& room) {
+    int n = 0;
+    for (void* c = rd<void*>(row, kSourceFirst); c && n < 64; c = rd<void*>(c, kSourceNext), n++) {
+        const char* tag = rd<const char*>(c, 0);
+        if (!tag || strcmp(tag, "Name") != 0) continue;
+        if (!(rd<uint8_t>(c, 0x1a) & 0x20)) return false;   // the text is not held in a buffer of its own
+        bytes = rd<char*>(c, 0x50);
+        size = rd<uint32_t>(c, 0x58);
+        room = rd<uint32_t>(c, 0x5c);
+        return bytes && size >= 4 && size <= 256 && room >= size && bytes[size - 1] == 0;
+    }
+    return false;
 }
 
-// Copies the Settings row's source (the sixth child) once for each row of ours and links the copies after it, before the hidden panel.
+bool renameCopy(void* source, void* copy, void* list) {
+    char *from = nullptr, *to = nullptr;
+    uint32_t fromSize = 0, toSize = 0, fromRoom = 0, toRoom = 0;
+    if (!nameOf(source, from, fromSize, fromRoom) || !nameOf(copy, to, toSize, toRoom) || from == to || fromSize != toSize) return false;
+    for (const char* letter = "VPXKQZJWHB"; *letter; letter++) {
+        bool taken = false;
+        int n = 0;
+        for (void* c = rd<void*>(list, kSourceFirst); c && n < 64 && !taken; c = rd<void*>(c, kSourceNext), n++) {
+            char* bytes = nullptr;
+            uint32_t size = 0, room = 0;
+            taken = c != copy && nameOf(c, bytes, size, room) && size == toSize && bytes[size - 3] == '~' && bytes[size - 2] == *letter;
+        }
+        if (taken) continue;
+        to[toSize - 3] = '~';
+        to[toSize - 2] = *letter;
+        return true;
+    }
+    return false;
+}
+
+// Copies the Settings row's source (the sixth child) once for each added row and links the copies after the last row, before the
+// hidden panel. Other mods put theirs next to Settings, so a mod that counts on the seventh row does not land on these.
 void insertRows(void* element) {
     void* source = childAt(element, 5);
-    void* previous = source;
-    for (int i = 0; source && i < g_rowCount; i++) {
+    void* previous = childAt(element, childCount(element) - 2);
+    for (int i = 0; source && previous && i < g_rowCount; i++) {
         void* copy = g_copy(source);
         if (!copy) break;
-        if (!renameCopy(source, copy, i + 1)) log("pausehook: row %d: the copy could not be given a name of its own", i);
+        if (!renameCopy(source, copy, element)) log("pausehook: row %d: the copy could not be given a name of its own", i);
         g_insert(copy, previous);
         previous = copy;
     }
 }
 
-bool findLabel(void* node, int depth) {
+// Whether a text under `node` has the label `hash`.
+bool hasLabel(void* node, uint32_t hash, int depth) {
     if (!node || depth > 8) return false;
     uintptr_t vt = rd<uintptr_t>(node, 0);
-    if ((vt == g_base + kTextVt || vt == g_base + kTextDerivedVt) && rd<uint32_t>(node, kLabelOffset) == kSettingsLabel) return true;
+    if ((vt == g_base + kTextVt || vt == g_base + kTextDerivedVt) && rd<uint32_t>(node, kLabelOffset) == hash) return true;
     if (!holdsChildren(node)) return false;
     uint32_t count = rd<uint32_t>(node, kChildCount);
     void* const* children = rd<void* const*>(node, kChildArray);
     if (!children || count == 0 || count > 512) return false;
     for (uint32_t i = 0; i < count; i++)
-        if (findLabel(children[i], depth + 1)) return true;
+        if (hasLabel(children[i], hash, depth + 1)) return true;
     return false;
 }
 
@@ -186,7 +202,7 @@ void walk(Walk& w, void* node, int depth) {
     for (uint32_t i = 0; i < count; i++)
         if (children[i] && rd<uintptr_t>(children[i], 0) == g_base + kRowVt && ++rows == 6) sixth = children[i];
     // The list is the container of six rows or more whose sixth holds the Settings label (the rows after it are ours).
-    if (rows >= 6 && findLabel(sixth, 0)) { w.container = node; return; }
+    if (rows >= 6 && hasLabel(sixth, kSettingsLabel, 0)) { w.container = node; return; }
     for (uint32_t i = 0; i < count; i++) walk(w, children[i], depth + 1);
 }
 
@@ -250,21 +266,36 @@ void reicon(void* node, const IconPair& to, int depth) {
     for (uint32_t i = 0; i < count; i++) reicon(children[i], to, depth + 1);
 }
 
-// The rows after the game's sixth are ours: their label, their icon, and none of the selected look a copy may carry.
+bool isRow(void* node) { return node && rd<uintptr_t>(node, 0) == g_base + kRowVt; }
+
+// The added rows are the last ones that still show the Settings label: the game's own comes before them, and the rows other mods added
+// have their own text by now. They are found by what they are, not by where they stand, because a mod may put a row anywhere in the
+// list, before or after the widgets are attached. Each gets its label (which is also how they are told from the others later), its
+// icon, and none of the selected look a copy may carry.
 void customize(void* list) {
     __try {
         uint32_t count = rd<uint32_t>(list, kChildCount);
         void* const* children = rd<void* const*>(list, kChildArray);
-        int ours = 0, seen = 0;
-        for (uint32_t i = 0; i < count && ours < g_rowCount; i++) {
-            void* row = children[i];
-            if (!row || rd<uintptr_t>(row, 0) != g_base + kRowVt || ++seen <= 6) continue;
-            const Row& want = g_rows[ours++];
+        void* mine[4];
+        int found = 0;
+        bool game = false;   // the game's own Settings row stands before the added ones
+        for (int i = static_cast<int>(count) - 1; i >= 0 && !game; i--) {
+            if (!isRow(children[i]) || !hasLabel(children[i], kSettingsLabel, 0)) continue;
+            if (found < g_rowCount) mine[found++] = children[i];
+            else game = true;
+        }
+        if (found < g_rowCount || !game) {
+            log("pausehook: %d of the %d added rows were found among the Settings rows of a list of %u, none is changed", found, g_rowCount, count);
+            return;
+        }
+        for (int i = 0; i < g_rowCount; i++) {
+            void* row = mine[g_rowCount - 1 - i];
+            const Row& want = g_rows[i];
             relabel(row, want.label, 0);
             if (want.icon > 0 && want.icon < static_cast<int>(sizeof kIcon / sizeof kIcon[0])) reicon(row, kIcon[want.icon], 0);
             InterlockedAnd(reinterpret_cast<volatile LONG*>(static_cast<uint8_t*>(row) + kStyleFlags), ~static_cast<LONG>(kHighlightLatch));
         }
-        log("pausehook: %d rows of ours in a list of %d", ours, seen);
+        log("pausehook: %d added rows among %u in the list", g_rowCount, count);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_rowsOn = false;
         log("pausehook: setting up the rows faulted, the pause menu is left as the game makes it");
@@ -281,6 +312,7 @@ int routeDetour(void* router, void* event) {
 }
 
 void attachDetour(void* node, void* root, uint8_t first) {
+    void* found = nullptr;
     if (g_ok && root && g_looking > 0) {
         Walk w = {};
         if (!find(w, root)) {
@@ -289,46 +321,12 @@ void attachDetour(void* node, void* root, uint8_t first) {
         } else if (w.container) {
             g_looking = 0;
             g_list = reinterpret_cast<uintptr_t>(w.container);
-            if (g_rowsOn) customize(w.container);
+            found = w.container;
             log("pausehook: the pause list was found as the game built it (%d widgets looked at)", w.nodes);
         } else if (--g_looking == 0) log("pausehook: the pause list was not among the widgets of the attaches after its source");
     }
     g_attach(node, root, first);
-}
-// Copies n bytes from `at` when they can be read; false on a fault.
-bool readBytes(uint8_t* dst, uintptr_t at, size_t n) {
-    __try { memcpy(dst, reinterpret_cast<const void*>(at), n); return true; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-
-// The entry a jump at `at` reaches: the jump's target, through a jmp[rip+0] relay when there is one. 0 when `at` does not start with a jump.
-uintptr_t jumpTarget(uintptr_t at) {
-    int32_t rel = 0;
-    uint8_t head[5];
-    if (!readBytes(head, at, 5) || head[0] != 0xe9) return 0;
-    memcpy(&rel, head + 1, 4);
-    uintptr_t to = at + 5 + rel;
-    uint8_t relay[14];
-    if (readBytes(relay, to, 14) && relay[0] == 0xff && relay[1] == 0x25 && !relay[2] && !relay[3] && !relay[4] && !relay[5]) {
-        uintptr_t hook;
-        memcpy(&hook, relay + 6, 8);
-        return hook;
-    }
-    return to;
-}
-
-// Hooks `at`: the build's own code through hook::install, or — when another mod already detoured it — chained through
-// hook::installChained so both detours run (ours first, then theirs, then the game).
-bool hookOne(uintptr_t at, const uint8_t* expected, size_t expectedLen, size_t stolen, void* detour, void** original) {
-    if (bytesAre(at, expected, expectedLen))
-        return hook::install(at, expected, stolen, detour, original);
-    uintptr_t foreign = jumpTarget(at);
-    if (!foreign) {
-        log("pausehook: the code at %p is neither the expected bytes nor a jump", reinterpret_cast<void*>(at));
-        return false;
-    }
-    log("pausehook: the code at %p is already detoured (reached via %p); chaining", reinterpret_cast<void*>(at), reinterpret_cast<void*>(foreign));
-    return hook::installChained(at, detour, reinterpret_cast<void*>(foreign), original);
+    if (found && g_rowsOn) customize(found);   // after the hooks of other mods, so a label they put on an added row does not stay
 }
 }  // namespace
 
@@ -337,13 +335,16 @@ bool install() {
     g_base = game::base();
     if (!g_base) return false;
     g_tried = true;
-    // isPanel and findAttr are only called, never hooked: a detour on them still runs the game, so they need no check.
+    if (!bytesAre(g_base + kIsPanel, kIsPanelBytes, sizeof kIsPanelBytes) || !bytesAre(g_base + kAttr, kAttrBytes, sizeof kAttrBytes)) {
+        log("pausehook: the game's functions are not the expected ones, the pause list is searched for instead");
+        return false;
+    }
     g_isPanel = reinterpret_cast<PanelFn>(g_base + kIsPanel);
     g_findAttr = reinterpret_cast<AttrFn>(g_base + kAttr);
     // The originals are stored before the code is patched, so a detour never finds one missing; the parser goes last.
     g_ok = true;
-    g_installed = hookOne(g_base + kAttach, kAttachBytes, sizeof kAttachBytes, 6, reinterpret_cast<void*>(&attachDetour), reinterpret_cast<void**>(&g_attach)) &&
-                  hookOne(g_base + kParse, kParseBytes, sizeof kParseBytes, 7, reinterpret_cast<void*>(&parseDetour), reinterpret_cast<void**>(&g_parse));
+    g_installed = hook::installOrChain(g_base + kAttach, kAttachBytes, 6, reinterpret_cast<void*>(&attachDetour), reinterpret_cast<void**>(&g_attach)) &&
+                  hook::installOrChain(g_base + kParse, kParseBytes, 7, reinterpret_cast<void*>(&parseDetour), reinterpret_cast<void**>(&g_parse));
     if (!g_installed) g_ok = false;
     log(g_installed ? "pausehook: ready, the pause list is noted when the game builds it" : "pausehook: a hook could not be installed, the pause list is searched for instead");
     return g_installed;
@@ -355,10 +356,13 @@ bool addRows(const Row* rows, int count) {
     static bool tried, ready;
     if (!tried) {
         tried = true;
-        // copy and insert are only called, never hooked: a detour on them still runs the game.
-        g_copy = reinterpret_cast<CopyFn>(g_base + kCopy);
-        g_insert = reinterpret_cast<InsertFn>(g_base + kInsert);
-        ready = hookOne(g_base + kRoute, kRouteBytes, sizeof kRouteBytes, 7, reinterpret_cast<void*>(&routeDetour), reinterpret_cast<void**>(&g_route));
+        if (!bytesAre(g_base + kCopy, kCopyBytes, sizeof kCopyBytes) || !bytesAre(g_base + kInsert, kInsertBytes, sizeof kInsertBytes)) {
+            log("pausehook: the functions that copy a row are not the expected ones");
+        } else {
+            g_copy = reinterpret_cast<CopyFn>(g_base + kCopy);
+            g_insert = reinterpret_cast<InsertFn>(g_base + kInsert);
+            ready = hook::installOrChain(g_base + kRoute, kRouteBytes, 7, reinterpret_cast<void*>(&routeDetour), reinterpret_cast<void**>(&g_route));
+        }
     }
     if (!ready) return false;
     for (int i = 0; i < count; i++) g_rows[i] = rows[i];
@@ -375,13 +379,23 @@ void refreshLabels() {
     __try {
         uint32_t count = rd<uint32_t>(reinterpret_cast<void*>(list), kChildCount);
         void* const* children = rd<void* const*>(reinterpret_cast<void*>(list), kChildArray);
-        int ours = 0, seen = 0;
-        for (uint32_t i = 0; i < count && ours < g_rowCount; i++) {
-            void* row = children[i];
-            if (!row || rd<uintptr_t>(row, 0) != g_base + kRowVt || ++seen <= 6) continue;
-            relabel(row, g_rows[ours++].label, 0);
-        }
+        for (uint32_t i = 0; i < count; i++)
+            for (int r = 0; r < g_rowCount; r++)
+                if (isRow(children[i]) && hasLabel(children[i], g_rows[r].label, 0)) relabel(children[i], g_rows[r].label, 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+int ownRow(int place) {
+    uintptr_t list = g_list;
+    if (!list || place < 0 || !g_rowsOn) return -1;
+    __try {
+        uint32_t count = rd<uint32_t>(reinterpret_cast<void*>(list), kChildCount);
+        void* const* children = rd<void* const*>(reinterpret_cast<void*>(list), kChildArray);
+        if (static_cast<uint32_t>(place) >= count || !isRow(children[place])) return -1;
+        for (int i = 0; i < g_rowCount; i++)
+            if (hasLabel(children[place], g_rows[i].label, 0)) return i;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return -1;
 }
 void onAccept(bool (*fn)()) { g_accept = fn; }
 
