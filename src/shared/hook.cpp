@@ -36,20 +36,25 @@ uint8_t* islandFor(uintptr_t target, void* detour) {
     return mem;
 }
 
-// One atomic 8-byte write at `code`: the jump to `island` over the first five bytes, the next three kept as they are.
-bool writeJump(uint8_t* code, uint8_t* island) {
+// One atomic 8-byte write at `code`: the jump to `island` over the first five bytes, the next three kept as they are. It only lands when
+// the 8 bytes are still `seen`, the ones everything else was built from: other mods hook the same functions at the same moment, and a
+// write over a hook that came in between would drop it, or leave a trampoline made from bytes that are no longer there.
+bool writeJump(uint8_t* code, uint8_t* island, const uint8_t* seen) {
     int64_t rel = static_cast<int64_t>(reinterpret_cast<uintptr_t>(island)) - static_cast<int64_t>(reinterpret_cast<uintptr_t>(code) + 5);
     DWORD old;
     if (!VirtualProtect(code, 8, PAGE_EXECUTE_READWRITE, &old)) return false;
     uint8_t patch[8];
-    memcpy(patch, code, 8);
+    memcpy(patch, seen, 8);
     patch[0] = 0xe9;
     int32_t r32 = static_cast<int32_t>(rel);
     memcpy(patch + 1, &r32, 4);
     int64_t was, now;
-    memcpy(&was, code, 8);
+    memcpy(&was, seen, 8);
     memcpy(&now, patch, 8);
-    bool ok = InterlockedCompareExchange64(reinterpret_cast<volatile LONG64*>(code), now, was) == was;
+    bool ok = false;
+    // Another mod may put the page's protection back between the call above and the write: that is a failed try, not a crash.
+    __try { ok = InterlockedCompareExchange64(reinterpret_cast<volatile LONG64*>(code), now, was) == was; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; }
     VirtualProtect(code, 8, old, &old);
     FlushInstructionCache(GetCurrentProcess(), code, 8);
     vp::log("hook: %s at %p", ok ? "installed" : "the write was beaten by a change", code);
@@ -60,24 +65,73 @@ bool writeJump(uint8_t* code, uint8_t* island) {
 namespace vp::hook {
 bool install(uintptr_t target, const uint8_t* expected, size_t stolen, void* detour, void** original) {
     auto* code = reinterpret_cast<uint8_t*>(target);
-    if (stolen < 5 || stolen > 16 || memcmp(code, expected, stolen) != 0) { vp::log("hook: the code at %p is not what was expected", code); return false; }
+    uint8_t seen[16];
+    memcpy(seen, code, sizeof seen);   // read once: the check, the trampoline and the write all rest on these bytes
+    if (stolen < 5 || stolen > 16 || memcmp(seen, expected, stolen) != 0) { vp::log("hook: the code at %p is not what was expected", code); return false; }
     auto* mem = islandFor(target, detour);
     if (!mem) return false;
     // mem: [island: jump to the detour, 14 bytes][trampoline: the stolen bytes, then a jump back]
     uint8_t* tramp = mem + 16;
-    memcpy(tramp, code, stolen);
+    memcpy(tramp, seen, stolen);
     absoluteJump(tramp + stolen, target + stolen);
     FlushInstructionCache(GetCurrentProcess(), mem, 64);
     *original = tramp;
-    return writeJump(code, mem);
+    return writeJump(code, mem, seen);
 }
 
-bool installChained(uintptr_t target, void* detour, void* callInstead, void** original) {
+bool installChained(uintptr_t target, const uint8_t* seen, void* detour, void* callInstead, void** original) {
     auto* code = reinterpret_cast<uint8_t*>(target);
-    if (code[0] != 0xe9) { vp::log("hook: the code at %p is not a jump to chain onto", code); return false; }
+    if (seen[0] != 0xe9) { vp::log("hook: the code at %p is not a jump to chain onto", code); return false; }
     auto* mem = islandFor(target, detour);
     if (!mem) return false;
     *original = callInstead;
-    return writeJump(code, mem);
+    return writeJump(code, mem, seen);
+}
+}  // namespace vp::hook
+
+namespace {
+bool readBytes(uint8_t* dst, uintptr_t at, size_t n) {
+    __try { memcpy(dst, reinterpret_cast<const void*>(at), n); return true; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// The entry a jump that starts `head` (read from `at`) reaches: the jump's target, through a jmp[rip+0] relay when there is one. 0 when
+// `head` does not start with a jump.
+uintptr_t jumpTarget(uintptr_t at, const uint8_t* head) {
+    int32_t rel = 0;
+    if (head[0] != 0xe9) return 0;
+    memcpy(&rel, head + 1, 4);
+    uintptr_t to = at + 5 + rel;
+    uint8_t relay[14];
+    if (readBytes(relay, to, 14) && relay[0] == 0xff && relay[1] == 0x25 && !relay[2] && !relay[3] && !relay[4] && !relay[5]) {
+        uintptr_t hook;
+        memcpy(&hook, relay + 6, 8);
+        return hook;
+    }
+    return to;
+}
+}  // namespace
+
+namespace vp::hook {
+bool installOrChain(uintptr_t target, const uint8_t* expected, size_t stolen, void* detour, void** original) {
+    for (int attempt = 0; attempt < 20; attempt++) {
+        uint8_t head[8];
+        if (!readBytes(head, target, 8)) return false;
+        bool done;
+        if (memcmp(head, expected, stolen < 8 ? stolen : 8) == 0) {
+            done = install(target, expected, stolen, detour, original);
+        } else {
+            uintptr_t foreign = jumpTarget(target, head);
+            if (!foreign) {
+                vp::log("hook: the code at %p is neither the expected bytes nor a jump", reinterpret_cast<void*>(target));
+                return false;
+            }
+            vp::log("hook: the code at %p is already detoured (reached via %p); chaining", reinterpret_cast<void*>(target), reinterpret_cast<void*>(foreign));
+            done = installChained(target, head, detour, reinterpret_cast<void*>(foreign), original);
+        }
+        if (done) return true;
+        Sleep(1);
+    }
+    return false;
 }
 }  // namespace vp::hook
