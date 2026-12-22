@@ -48,7 +48,7 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 | `input.cpp` | the last input device (keyboard or mouse against pad, and which pad) for the prompts and the pointer, from `devices.cpp` |
 | `pad.cpp` | pad buttons from SDL3 and XInput, for the keys our own screens answer to |
 | `inputblock.cpp` | hiding input from the game on every path (Vodka's table, SDL, XInput, keyboard messages and polling), and adding pad buttons to what it reads |
-| `pausehook.cpp` | adding rows to the game's own pause list as it builds it, and noticing Accept on them |
+| `pausehook.cpp` | adding rows to the game's own pause list as it builds it, telling them from the rows of other mods, and noticing Accept on them (the method is in [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)) |
 | `texthook.cpp` | texts of our own for the game's labels |
 | `pausemenu.cpp` | which pause row is selected, and (for the fallback) drawing a row as unselected with the game's own code |
 | `gamelang.cpp` | the language set in the game, read from its pause-menu text |
@@ -60,7 +60,7 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 | `layered.h` | placing a transparent window over the game's 1080p layout, and drawing into it |
 | `palms.cpp`, `palms_data.cpp` | the palm silhouettes of the full-screen pages, from two masks |
 | `update/` | finding a newer release, verifying and replacing files, and how mods in one process share the check (see [UPDATING.md](UPDATING.md)) |
-| `hook.cpp`, `log.cpp` | hooks and the log |
+| `hook.cpp`, `log.cpp` | hooks (also onto a function another mod has already hooked, with several mods installing at once) and the log |
 
 ## Build and try
 
@@ -74,3 +74,5 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 - Define `NOMINMAX` and use `std::min` and `std::max` with GDI+.
 - `__try` only works in small functions without C++ objects that need unwinding.
 - The game's memory layout comes from one build. If a table is not found, the feature logs it and does nothing.
+- Other mods hook the same functions, often at the same moment. Use `hook::installOrChain`, which reads the first bytes once and writes only if they are unchanged, and do not count on the order the hooks run in.
+- Rows added to the pause list are found by their label, never by a place in the list: other mods add rows too, before and after.

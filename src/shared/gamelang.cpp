@@ -115,15 +115,18 @@ void fromText(const char* settings) {
     if (!settings) return;
     wchar_t wide[96];
     if (!MultiByteToWideChar(CP_UTF8, 0, settings, -1, wide, 96)) return;
+    const Words* found = nullptr;
     for (const Words& w : kWords)
         for (const wchar_t* word : w.settings)
             if (!wcscmp(wide, word)) {
-                if (g_result != w.locale) log("gamelang: the game's word for Settings is \"%ls\": %ls%s", wide, w.locale, g_result ? ", the language changed" : "");
-                g_result = w.locale;
-                g_state = 2;
-                g_viaText = true;
-                return;
+                if (found && found != &w) return;   // two languages write it alike (Japanese and Traditional Chinese): the memory search tells them apart
+                found = &w;
             }
+    if (!found) return;
+    if (g_result != found->locale) log("gamelang: the game's word for Settings is \"%ls\": %ls%s", wide, found->locale, g_result ? ", the language changed" : "");
+    g_result = found->locale;
+    g_state = 2;
+    g_viaText = true;
 }
 
 void start() {
