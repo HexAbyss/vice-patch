@@ -5,6 +5,7 @@
 
 namespace vp::settings {
 inline constexpr wchar_t kFile[] = L"hexabyss-update.ini";
+inline constexpr wchar_t kUpdatesKey[] = L"updates";   // in a mod's own section: updates=0 turns that mod's update checks off
 
 std::string language();                       // a locale name such as "pt-BR", or "" to follow the game's language
 void setLanguage(const std::string& locale);  // "" goes back to following the game

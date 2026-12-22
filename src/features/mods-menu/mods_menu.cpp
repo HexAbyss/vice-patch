@@ -7,6 +7,7 @@
 #include "shared/inputblock.h"
 #include "shared/log.h"
 #include "shared/pad.h"
+#include "shared/settings.h"
 #include "shared/ui.h"
 #include "strings.h"
 
@@ -17,6 +18,7 @@ using page::Kind;
 constexpr int kSteps = 10;   // a filter's slider goes from 0 (the filter off) to 10 (the game's own)
 constexpr ULONGLONG kRepeatDelayMs = 400, kRepeatMs = 90;
 constexpr wchar_t kPreviewSwitch[] = L"vicepatch-preview.on";
+constexpr wchar_t kSection[] = L"Vice Patch";   // the mod's own section of hexabyss-update.ini, where the filters are kept too
 
 // One setting of a mod's page: what the page draws, the note shown for it, the value it goes back to, and what changes it.
 struct Row {
@@ -38,6 +40,10 @@ ULONGLONG g_sideSince, g_sideNext;
 // The preview tab shows every kind of row the page can draw, with state of its own that is not saved. It exists only while a file
 // called vicepatch-preview.on is in the mods folder, to look at the page's controls (see README.md).
 struct Demo { int slider = 4, toggle = 0, choice = 1, radio = 0, extra = 0; } g_demo;
+
+// Whether the update check runs when the game starts (updates= in the mod's section of hexabyss-update.ini). Read when the page opens and
+// kept here after that, because the page is built again on every tick.
+int g_updates = 1;
 
 bool previewOn() {
     static int on = -1;
@@ -63,6 +69,11 @@ std::vector<Tab> build(const strings::Text& t) {
         filtersTab.rows.push_back(slider(t.names[i], std::wstring(t.notes[i]) + L"\n\n" + t.scale, filters::kept(id) / 10, kSteps,
                                          [id](int v) { filters::setKept(id, v * 10); }));
     }
+    filtersTab.rows.push_back(heading(t.updates));
+    Row check; check.item = {Kind::Toggle, t.updatesName, g_updates ? t.yes : t.no, g_updates, 1, true};
+    check.note = t.updatesNote; check.def = 1;
+    check.set = [](int v) { g_updates = v; settings::setInt(kSection, settings::kUpdatesKey, v); };
+    filtersTab.rows.push_back(check);
     tabs.push_back(std::move(filtersTab));
     if (previewOn()) {
         Tab demo{L"Preview", {}};
@@ -222,6 +233,7 @@ void open() {
     g_sideNext = g_sideHeld ? ~0ULL : 0;
     g_sideSince = 0;
     g_selected = -1;   // the first setting is picked on the first tick
+    g_updates = settings::getInt(kSection, settings::kUpdatesKey, 1, 0, 1);
     inputblock::install(true);
     inputblock::hold(true);
     gamelang::start();

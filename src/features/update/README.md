@@ -8,6 +8,8 @@ The game's startup has two blocks (`Feature::first`, run by `main.cpp`). The fir
 
 The order matters because the game loads twice. The first load is the one the page appears over. The second one, after the title screen is passed, covers any window of ours that is still up, whatever it is. So nothing may pass the title screen while the page is open, and the page is gone before skip-start presses its button.
 
+If the player turned the check off (`updates=0` in the mod's own section of `hexabyss-update.ini`, `[Vice Patch]` with the filters, which the Mods page writes), `update::checksOff` says so before anything else: `prefetch` makes no request and `start` starts no check, so the first block ends at once.
+
 The check itself starts earlier than that: when the DLL loads, `update::prefetch` fetches the mod's own manifest in the background. The game takes several seconds to load, so by the time the first block begins the answer is ready and the block only waits for its one second pause (the other mods that carry the module register in that time). If the early fetch got no valid answer (no network yet), the check fetches again.
 
 The second block does not wait longer than 15 seconds for a check that has not answered (no network, a slow GitHub): the page is skipped for that session and the game goes on.
