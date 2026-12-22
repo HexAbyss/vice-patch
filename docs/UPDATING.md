@@ -35,7 +35,7 @@ The only request made is to GitHub, so GitHub sees your IP address and a generic
 
 ### Several mods
 
-Mods that carry this module find each other inside the game through a named block of memory (named after the process). The first one to start is the leader: it checks every registered mod and shows one page that lists all the updates. The others only register. Each update is verified with the key of the mod it belongs to.
+Mods that carry this module find each other inside the game through a named block of memory (named after the process). The first one to start is the leader: it checks every registered mod and shows one page that lists all the updates. The others only register. Each update is verified with the key of the mod it belongs to. A mod's own switch (`updates=0` in its section of `hexabyss-update.ini`) keeps that mod from being checked. The leader does the checking for all of them, so when the leader's own switch is off nothing is checked in that game.
 
 ## Releasing (maintainers)
 
