@@ -100,6 +100,13 @@ bool __stdcall padState(void* self, PadState* out) {
 struct Range { uintptr_t from, to; };
 
 // The reading table has a fixed shape: unused kinds all point at one function, in runs, around the three used entries.
+// The used entries may be swapped by another mod, so they need only be executable
+// code somewhere, not inside the host image.
+bool execMem(uintptr_t a) {
+    MEMORY_BASIC_INFORMATION mbi;
+    return VirtualQuery(reinterpret_cast<void*>(a), &mbi, sizeof mbi) && mbi.State == MEM_COMMIT &&
+           (mbi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
+}
 bool looksLikeReadingTable(const uintptr_t* p, const std::vector<Range>& code) {
     auto inCode = [&](uintptr_t a) { for (const Range& r : code) if (a >= r.from && a < r.to) return true; return false; };
     uintptr_t none = p[7];
@@ -107,7 +114,7 @@ bool looksLikeReadingTable(const uintptr_t* p, const std::vector<Range>& code) {
     for (int i = 7; i <= 13; i++) if (p[i] != none) return false;
     for (int i = 16; i <= 21; i++) if (p[i] != none) return false;
     if (p[23] != none || p[24] != none) return false;
-    for (int i : {0, 3, kKeyCount, kKeyState, kGamepadState}) if (p[i] == none || !inCode(p[i])) return false;
+    for (int i : {0, 3, kKeyCount, kKeyState, kGamepadState}) if (p[i] == none || !(inCode(p[i]) || execMem(p[i]))) return false;
     return p[kKeyCount] != p[kKeyState] && p[kKeyState] != p[kGamepadState];
 }
 
@@ -121,6 +128,12 @@ uintptr_t* findReadingTable() {
         Range r{base + sec[i].VirtualAddress, base + sec[i].VirtualAddress + sec[i].Misc.VirtualSize};
         if (sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) code.push_back(r);
         else if (sec[i].Characteristics & IMAGE_SCN_MEM_READ) data.push_back(r);
+    }
+    static bool rangesLogged;
+    if (!rangesLogged) {
+        rangesLogged = true;
+        vp::log("inputblock: %zu code and %zu data ranges in the host image", code.size(), data.size());
+        for (const Range& r : data) vp::log("inputblock:   data %p-%p", reinterpret_cast<void*>(r.from), reinterpret_cast<void*>(r.to));
     }
     std::vector<uintptr_t*> found;
     for (const Range& r : data)
@@ -145,6 +158,14 @@ void install(bool keepTrying) {
     if (g_installed || g_tries >= (keepTrying ? 15 : 3) || GetTickCount64() < g_nextTry) return;
     g_nextTry = GetTickCount64() + 2000;
     g_tries++;
+    static bool named;
+    if (!named) {
+        named = true;
+        wchar_t path[MAX_PATH];
+        GetModuleFileNameW(nullptr, path, MAX_PATH);
+        const wchar_t* name = wcsrchr(path, L'\\');   // the file name only: the folders can hold the user's name
+        log("inputblock: host image is %ls", name ? name + 1 : path);
+    }
     uintptr_t* t = findReadingTable();
     if (!t) { log("inputblock: not installed (attempt %d): the game's buttons will still reach it behind our panels", g_tries); return; }
     bool ok = swap(&t[kKeyCount], reinterpret_cast<void*>(&keyCount), reinterpret_cast<void**>(&g_keyCount)) &&

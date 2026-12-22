@@ -22,7 +22,7 @@ constexpr uint32_t kHudPauseMenu = 0x01c46ad2;
 constexpr uintptr_t kRefreshState = 0x669ef0;
 constexpr uintptr_t kRowWidget = 0x06310470, kHighlight = 0x061a0f90, kContent = 0x0619dba0, kSprite = 0x061a2c90;
 constexpr uintptr_t kChildrenCount = 0x16c, kChildren = 0x170;
-constexpr int kMaxRows = 10;   // the game's six and up to four of ours
+constexpr int kMaxRows = 32;   // the game's six, the added rows, and those of other mods
 
 struct Job { uint64_t widget; uint32_t key; };
 Job g_jobs[24], g_saved[24];
