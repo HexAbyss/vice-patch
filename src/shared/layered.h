@@ -26,10 +26,40 @@ inline Frame frameOf(int w, int h, double s) {
 
 struct Win {
     HWND hwnd = nullptr;
+    HWND game = nullptr;
     bool shown = false;
     int x = 0, y = 0, w = 0, h = 0;
     std::wstring key;   // what the bitmap shows; the bitmap is drawn again only when it changes
 };
+
+// The overlay windows are owned by the UI thread, which pumps messages even
+// when a feature stops drawing. Hide topmost windows on foreground loss.
+constexpr UINT_PTR kFocusTimer = 0x5650;
+inline void CALLBACK focusTimer(HWND hwnd, UINT, UINT_PTR, DWORD) {
+    auto win = static_cast<Win*>(GetPropW(hwnd, L"VicePatchFocusWindow"));
+    if (!win) return;
+    if (!win->game || IsIconic(win->game) || GetForegroundWindow() != win->game) {
+        if (win->shown) ShowWindow(hwnd, SW_HIDE);
+        win->shown = false;
+    }
+}
+inline bool watchFocus(Win& win, HWND game) {
+    if (!win.hwnd) return false;
+    win.game = game;
+    if (!GetPropW(win.hwnd, L"VicePatchFocusWindow")) {
+        if (!SetPropW(win.hwnd, L"VicePatchFocusWindow", &win)) return false;
+        if (!SetTimer(win.hwnd, kFocusTimer, 100, focusTimer)) {
+            RemovePropW(win.hwnd, L"VicePatchFocusWindow");
+            return false;
+        }
+    }
+    if (!game || IsIconic(game) || GetForegroundWindow() != game) {
+        if (win.shown) ShowWindow(win.hwnd, SW_HIDE);
+        win.shown = false;
+        return false;
+    }
+    return true;
+}
 
 // Puts `bmp` in the window.
 inline void blit(Win& win, Gdiplus::Bitmap& bmp) {

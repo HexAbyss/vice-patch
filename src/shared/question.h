@@ -16,6 +16,8 @@ enum class Answer { None, Yes, No };
 
 bool init();    // creates the window on the calling thread
 bool isOpen();
+// A passive status panel, with no input hold or answer buttons.
+void notice(const wchar_t* title, const wchar_t* body, bool loading);
 void open(const Text& text);   // shows it, and hides the game's input from now until close()
 // Call every tick while it is open: draws it (again if the window or the device changed) and reports an answer. Yes is the
 // confirm button, Enter or a click on the prompt; No is back, Esc, Backspace or a click. A key already held when it opened does not answer.

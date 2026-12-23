@@ -4,6 +4,8 @@
 #include <cstring>
 #include <string>
 #include "features.h"
+#include "auto_vise_install.h"
+#include "features/exit-game/exit_game.h"
 #include "features/update/config.h"
 #include "shared/diagnostic.h"
 #include "shared/feature.h"
@@ -28,7 +30,11 @@ std::wstring gameLocale() {
     return v;
 }
 
-DWORD WINAPI run(LPVOID) {
+DWORD WINAPI installViseCompanion(LPVOID module) {
+    vp::ensureVisePlugin(static_cast<HMODULE>(module));
+    return 0;
+}
+DWORD WINAPI run(LPVOID module) {
     wchar_t path[MAX_PATH];
     HMODULE self;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&run), &self);
@@ -36,6 +42,8 @@ DWORD WINAPI run(LPVOID) {
     std::wstring dir = path;
     dir.resize(dir.find_last_of(L'\\') + 1);
     vp::openLog(dir.c_str());
+    HANDLE installer = CreateThread(nullptr, 0, installViseCompanion, module, 0, nullptr);
+    if (installer) CloseHandle(installer);
     vp::organizeSettings(dir);
 
     std::wstring locale = gameLocale();
@@ -66,6 +74,7 @@ DWORD WINAPI run(LPVOID) {
                 if (!reportedWaiting && now - waitingSince > 30000) { reportedWaiting = true; vp::diagnostic::stillWaiting(); }
                 continue;
             }
+            vp::exit_game::prepare();
             vp::log("game image found");
             vp::diagnostic::gameFound();
         }
@@ -117,8 +126,9 @@ DWORD WINAPI run(LPVOID) {
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
+        if (vp::isUpdateHelper() || vp::isVisePlugin(inst)) return TRUE;
         DisableThreadLibraryCalls(inst);
-        CloseHandle(CreateThread(nullptr, 0, run, nullptr, 0, nullptr));  // not in the loader lock: the windows and the poll run there
+        CloseHandle(CreateThread(nullptr, 0, run, inst, 0, nullptr));  // not in the loader lock: the windows and the poll run there
     }
     return TRUE;
 }

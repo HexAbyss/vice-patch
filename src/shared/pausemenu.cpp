@@ -281,17 +281,21 @@ int selectedRow() {
     if (!list || !peek(list + kChildrenCount, count) || count < 6 || !peek(list + kChildren, rows)) return -1;
     uint32_t key[kMaxRows] = {};
     int n = 0;
-    for (; n < kMaxRows && n < count; n++) {
+    for (int i = 0; i < count && i < kMaxRows + 2 && n < kMaxRows; i++) {
         uint64_t row = 0, kids = 0, first = 0, rowTbl = 0, firstTbl = 0;
         int32_t kidCount = 0;
-        if (!peek(rows + n * 8, row) || !plausible(row) || !peek(row, rowTbl) || rowTbl != g_base + kRowWidget) {
+        if (!peek(rows + i * 8, row) || !plausible(row) || !peek(row, rowTbl)) return -1;
+        // Standalone text decorations are not selectable pause rows.
+        if (n >= 6 && (rowTbl == g_base + 0x61A2C90 || rowTbl == g_base + 0x61A38E0)) continue;
+        if (rowTbl != g_base + kRowWidget) {
             if (n < 6) return -1;
-            break;   // the hidden panel that follows the rows
+            break;
         }
         if (!peek(row + kChildrenCount, kidCount) || kidCount < 1 || !peek(row + kChildren, kids) || !plausible(kids) ||
             !peek(kids, first) || !plausible(first) || !peek(first, firstTbl) || firstTbl != g_base + kHighlight ||
             !peek(first + 0x12c, key[n]))
             return -1;
+        n++;
     }
     int selected = -1;
     for (int i = 0; i < n; i++) {

@@ -21,6 +21,7 @@ struct Item {
     std::wstring name, text;
     int value = 0, max = 10;   // max: a slider's top, a choice's count
     bool enabled = true;       // a disabled row is drawn faint and cannot be selected
+    bool compactChoice = false;
 };
 struct View {
     std::wstring title;
