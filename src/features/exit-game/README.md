@@ -16,6 +16,6 @@ While the question is up the game gets no pad or keyboard input (`shared/inputbl
 
 If the patch's loop stalls for a quarter of a second, the hidden input is given back to the game by itself (`inputblock::heartbeat()`), and a tick that takes over 100 ms is logged.
 
-Limits: if the input table is not found in this Vodka, the log says so, and the game sees the answer too. Hiding works on every path a button reaches the game by: Vodka's pad table, SDL, XInput (a Steam virtual pad included), the keyboard table, window and raw-input messages and key polling, as `shared/inputblock.cpp` describes.
+Limits: if the input table is not found in this launcher, the log says so, and the game sees the answer too. Hiding works on every path a button reaches the game by: the launcher's pad table, SDL, XInput (a Steam virtual pad included), the keyboard table, window and raw-input messages and key polling, as `shared/inputblock.cpp` describes.
 
 Files: `exit_game.cpp` (the behaviour), `overlay.cpp` (the drawing, for the fallback), `strings.cpp` (the text; the translations are this project's, not the game's, apart from the Portuguese and English item names checked against the game).

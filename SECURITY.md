@@ -13,8 +13,6 @@ A maintainer will answer as soon as they can, and will tell you what is planned.
 - Code in this repository (`src/` and the build script).
 - What the DLL does to the game process: the memory it reads and writes, the input it injects, and the window it draws.
 
-Problems in Vodka itself belong at [skuza-oss/vodka](https://github.com/skuza-oss/vodka).
-
 ## Staying safe as a user
 
 - Download only from this repository's releases or build it yourself.
