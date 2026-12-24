@@ -5,6 +5,7 @@
 #include <string>
 #include "features.h"
 #include "features/update/config.h"
+#include "features/loading-cover/cover.h"
 #include "auto_vise_install.h"
 #include "shared/diagnostic.h"
 #include "shared/feature.h"
@@ -75,6 +76,7 @@ DWORD WINAPI run(LPVOID) {
 
         ULONGLONG now = GetTickCount64();
         vp::inputblock::heartbeat();   // if this loop stalls, what is hidden from the game is given back
+        if (!vp::loading_cover::done()) vp::loading_cover::tick(vp::gameWindow(), now);   // the loading cover, from the moment the window is up
         if (!attached) {
             if (now < nextAttach) continue;
             nextAttach = now + 500;
