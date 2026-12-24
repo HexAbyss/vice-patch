@@ -28,6 +28,8 @@ rmdir /s /q build\obj 2>nul
 mkdir build\obj build\dist 2>nul
 rem /MT puts the C runtime inside the DLL, so it has nothing to install beside it. /Brepro makes the same source give the same file.
 set "CL_OPTS=/nologo /c /std:c++17 /O2 /EHsc /MT /utf-8 /W3 /Brepro /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc"
+rem A nightly: set VP_NIGHTLY to its date and number (20261224.1) before building. The log then names it and the commit.
+if defined VP_NIGHTLY for /f %%C in ('git rev-parse --short HEAD') do set "CL_OPTS=%CL_OPTS% /DVP_NIGHTLY=%VP_NIGHTLY% /DVP_COMMIT=%%C"
 call :compile src src
 if errorlevel 1 goto fail
 call :compile shared src\shared

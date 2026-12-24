@@ -15,6 +15,15 @@
 #include "shared/window.h"
 
 namespace {
+// A nightly says which one it is in the log (build.bat defines both names when VP_NIGHTLY is set).
+#ifdef VP_NIGHTLY
+#define VP_TEXT2(x) #x
+#define VP_TEXT(x) VP_TEXT2(x)
+constexpr char kBuild[] = " (nightly " VP_TEXT(VP_NIGHTLY) ", " VP_TEXT(VP_COMMIT) ")";
+#else
+constexpr char kBuild[] = "";
+#endif
+
 // The language the game was told to use (the launcher passes it in the environment), else the system's.
 std::wstring gameLocale() {
     wchar_t buf[LOCALE_NAME_MAX_LENGTH] = L"";
@@ -39,7 +48,7 @@ DWORD WINAPI run(LPVOID) {
     vp::organizeSettings(dir);
 
     std::wstring locale = gameLocale();
-    vp::log("Vice Patch %s started, language %ls", vp::update_feature::kVersion, locale.c_str());
+    vp::log("Vice Patch %s%s started, language %ls", vp::update_feature::kVersion, kBuild, locale.c_str());
     vp::diagnostic::startup();
     bool on[16] = {};
     for (int i = 0; i < vp::kFeatureCount && i < 16; i++) {
