@@ -7,5 +7,5 @@
 namespace vp::gamestart {
 void tick(const Context& c);   // called by the loop before the features
 bool started();
-bool titleUp();                // the opening is on: the title screen, or the dark picture before it
+bool titleUp();                // the opening is on: the title screen, or the dark picture before it (whether or not the window is in front)
 }
