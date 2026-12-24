@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <functional>
 #include "features/filters/filters.h"
+#include "features/game-options/game_options.h"
 #include "page.h"
 #include "shared/gamelang.h"
 #include "shared/inputblock.h"
@@ -69,6 +70,16 @@ std::vector<Tab> build(const strings::Text& t) {
         filtersTab.rows.push_back(slider(t.names[i], std::wstring(t.notes[i]) + L"\n\n" + t.scale, filters::kept(id) / 10, kSteps,
                                          [id](int v) { filters::setKept(id, v * 10); }));
     }
+    filtersTab.rows.push_back(heading(L"Game Options"));
+    Row autosave;
+    for (int i = 0; i <= game_options::kLastChoice; ++i) autosave.options.push_back(game_options::label(i));
+    int current = game_options::choice();
+    autosave.item = {Kind::Choice, L"Autosave", autosave.options[current], current, (int)autosave.options.size(), true};
+    autosave.item.compactChoice = true;
+    autosave.note = L"Autosave interval. Pause-menu time counts. A due save waits for gameplay to resume. Default is 15 minutes.";
+    autosave.def = game_options::kDefaultChoice;
+    autosave.set = [](int v) { game_options::setChoice(v); };
+    filtersTab.rows.push_back(std::move(autosave));
     filtersTab.rows.push_back(heading(t.updates));
     Row check; check.item = {Kind::Toggle, t.updatesName, g_updates ? t.yes : t.no, g_updates, 1, true};
     check.note = t.updatesNote; check.def = 1;

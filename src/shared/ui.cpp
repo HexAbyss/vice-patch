@@ -15,6 +15,12 @@ const FontFamily& headingFamily() {
     return a.IsAvailable() ? a : b.IsAvailable() ? b : c.IsAvailable() ? c : d;
 }
 
+double capShift(const FontFamily& f, double px) {
+    const double em = f.GetEmHeight(FontStyleRegular);
+    if (em <= 0) return 0;
+    return (f.GetCellAscent(FontStyleRegular) - f.GetCellDescent(FontStyleRegular) - 0.7 * em) / 2 / em * px;   // capitals are about 0.7 em tall
+}
+
 // One prompt of the bottom bar: its label, then the button's picture (a pad button or a key).
 // Drawn from `right` leftwards; returns its left edge and sets `hit` to the area that answers a click.
 double prompt(Graphics& g, double right, double cy, double s, const wchar_t* label, bool yes, Device device, bool playStation, RECT& hit, bool extra) {
@@ -75,7 +81,7 @@ double prompt(Graphics& g, double right, double cy, double s, const wchar_t* lab
     StringFormat fmt;
     fmt.SetLineAlignment(StringAlignmentCenter);
     fmt.SetFormatFlags(StringFormatFlagsNoWrap | StringFormatFlagsNoClip);
-    g.DrawString(up.c_str(), -1, &font, RectF((REAL)(tx - 4 * s), (REAL)(cy - 20 * s), (REAL)(tw + 16 * s), (REAL)(40 * s)), &fmt, &white);
+    g.DrawString(up.c_str(), -1, &font, RectF((REAL)(tx - 4 * s), (REAL)(cy - 20 * s - capShift(fam, 27 * s)), (REAL)(tw + 16 * s), (REAL)(40 * s)), &fmt, &white);
     hit = {(LONG)(tx - 14 * s), (LONG)(cy - 26 * s), (LONG)(right + 14 * s), (LONG)(cy + 26 * s)};
     return tx;
 }

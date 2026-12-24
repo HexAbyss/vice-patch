@@ -21,3 +21,14 @@ If the patch's loop stalls for a quarter of a second, the hidden input is given 
 Limits: if the input table is not found in this launcher, the log says so, and the game sees the answer too. Hiding works on every path a button reaches the game by: the launcher's pad table, SDL, XInput (a Steam virtual pad included), the keyboard table, window and raw-input messages and key polling, as `shared/inputblock.cpp` describes.
 
 Files: `exit_game.cpp` (the behaviour), `overlay.cpp` (the drawing, for the fallback), `strings.cpp` (the text; the translations are this project's, not the game's, apart from the Portuguese and English item names checked against the game).
+
+
+## Save and exit (autosave)
+
+The second row is "Save and exit". Choosing it closes the pause menu, asks the game for a save (`standalone_autosave.cpp`: `MISC::_REQUEST_SCRIPT_SAVE` on the game's script thread, about two seconds), checks that a new version of the SARC0015 save was written and can be read, and only then closes the game window normally. If the save cannot be confirmed the game stays open and a choice is shown: quit without saving, or return to the game.
+
+- Strips in the style of the game's own panels show the progress: "Autosaving" (at least three seconds), then "Exiting game". After eight seconds a "Quit now without saving" button is offered, never while the game is handing over or writing the save.
+- The row reads "Saving..." with a turning circle while it works. Opening the pause menu again mid-flow pauses the flow, and the game's own write is never interrupted.
+- The loading circle windows are shown once at game start with no opacity (`question::warm`), so no window appears for the first time at the click; that first appearance used to flash the window behind the game for a moment.
+- Escape for the player is sent as a real key press and through the key table (`inputblock::pressKey`).
+- With the optional VISE bridge (`src/vise_plugin.cpp`, `VicePatchViseTick`) the same save runs on VISE's script thread. `auto_vise_install.cpp` puts the plugin copy in `plugins\` when VISE is present.
