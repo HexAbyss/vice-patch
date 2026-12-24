@@ -1,0 +1,15 @@
+# mods-menu
+
+[English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · **Italiano** · [Polski](README.pl-PL.md) · [Русский](README.ru-RU.md) · [한국어](README.ko-KR.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
+
+La pagina Mods, aperta dalla riga "Mods" che `exit-game` disegna sopra "Esci dal gioco". È disegnata come la pagina Impostazioni del gioco (disposizione, colori e controlli sono stati misurati lì a 1080p): il titolo in alto a sinistra, i mod come schede inclinate sotto, le impostazioni del mod selezionato come righe a sinistra, una nota sulla riga selezionata a destra, la posizione nella lista ("2 / 5") in basso a sinistra e i comandi in basso a destra.
+
+- È un'unica finestra trasparente sopra tutta la finestra del gioco che non prende mai il focus (`page.cpp`). Mentre è aperta, `inputblock::hold` tiene lontano dal gioco l'input di controller e tastiera. Il tasto che l'ha aperta non conta finché non viene rilasciato.
+- Righe: un'intestazione apre un gruppo; un'impostazione è un cursore (da 0 a un massimo, con il numero), un interruttore (la parola e una pillola), una scelta (l'opzione, "n / totale" e frecce) o un pulsante di opzione (un cerchio con un punto). Una riga disattivata è sbiadita e viene saltata. Una lista lunga scorre, con una barra sottile a destra.
+- Tasti: su e giù (croce direzionale, levetta, frecce, W e S) si muovono e ricominciano da capo; sinistra e destra (croce direzionale, levetta, frecce, A e D) cambiano un valore e si ripetono se tenuti; conferma cambia un interruttore, passa all'opzione successiva di una scelta o seleziona un pulsante di opzione; X (o il tasto ovest del controller) riporta la riga al predefinito; i dorsali o Q ed E cambiano mod; Esc, Backspace o il tasto indietro chiudono. Il mouse fa clic sulle righe, sulla guida del cursore, sulle frecce, sulle schede e sui comandi.
+- Le schede e le loro righe vengono costruite a ogni tick in `mods_menu.cpp` dallo stato dei mod stessi, quindi un valore cambiato ovunque si vede subito. La scheda di Vice Patch ha i filtri dello schermo (`features/filters`), ognuno un cursore da 0 (spento) a 10 (quello del gioco), e sotto un'intestazione Aggiornamenti con un interruttore, "Controlla all'avvio". È `updates=` nella sezione `[Vice Patch]` di `hexabyss-update.ini`, accanto ai filtri (1 acceso, 0 spento), e viene letto all'avvio del gioco, quindi la modifica vale dall'avvio successivo. Il file spiega ogni impostazione nei commenti (`src/settings_layout.cpp`), e un valore cambiato qui conserva la spiegazione.
+- Le parole arrivano da `strings.cpp`, nella lingua del gioco come la riga di uscita. Le traduzioni sono di questo progetto.
+
+Per provare i controlli: metti un file vuoto chiamato `vicepatch-preview.on` nella cartella mods e riavvia il gioco. Una seconda scheda, "Preview", mostra allora ogni tipo di riga con uno stato proprio che non viene salvato.
+
+In futuro: altri mod potranno avere la propria scheda. Oggi ne ha una solo Vice Patch.

@@ -1,5 +1,7 @@
 # update
 
+**English** · [Português (Brasil)](docs/README.pt-BR.md) · [Português (Portugal)](docs/README.pt-PT.md) · [Español (España)](docs/README.es-ES.md) · [Español (México)](docs/README.es-MX.md) · [Français](docs/README.fr-FR.md) · [Deutsch](docs/README.de-DE.md) · [Italiano](docs/README.it-IT.md) · [Polski](docs/README.pl-PL.md) · [Русский](docs/README.ru-RU.md) · [한국어](docs/README.ko-KR.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md)
+
 Offers a newer release on a full-screen page, installs it and shows how it went. The checking, the downloading and the replacing of files are in `src/shared/update/`; how it all works is in [docs/UPDATING.md](../../../docs/UPDATING.md).
 
 ## When it appears
@@ -16,7 +18,7 @@ The second block does not wait longer than 15 seconds for a check that has not a
 
 ## The page
 
-A sunset with palm silhouettes, drawn in code from two masks (`tools/palms`, turned into `palms_data.cpp` by `tools/make_palms_data.py`), laid out like the game's save screen: the title at the top left, the mods on the left, the selected mod's details and release notes on the right, the prompts at the bottom right. It is a transparent window over the game's whole window that never takes focus, and it keeps the game's input hidden while it is up.
+A sunset with palm silhouettes, drawn in code from two masks (`src/shared/palms_data.cpp`), laid out like the game's save screen: the title at the top left, the mods on the left, the selected mod's details and release notes on the right, the prompts at the bottom right. It is a transparent window over the game's whole window that never takes focus, and it keeps the game's input hidden while it is up.
 
 The sky takes a few hundred milliseconds to draw, so it is drawn once per window size and copied afterwards. If any window ends up above the page, it puts itself back on top and logs it.
 

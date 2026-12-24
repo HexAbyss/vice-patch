@@ -1,5 +1,7 @@
 # mods-menu
 
+**English** · [Português (Brasil)](docs/README.pt-BR.md) · [Português (Portugal)](docs/README.pt-PT.md) · [Español (España)](docs/README.es-ES.md) · [Español (México)](docs/README.es-MX.md) · [Français](docs/README.fr-FR.md) · [Deutsch](docs/README.de-DE.md) · [Italiano](docs/README.it-IT.md) · [Polski](docs/README.pl-PL.md) · [Русский](docs/README.ru-RU.md) · [한국어](docs/README.ko-KR.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md)
+
 The Mods page, opened from the "Mods" row that `exit-game` draws above "Exit game". It is drawn like the game's own Settings page (the layout, colours and controls were measured from it at 1080p): the title at the top left, the mods as slanted tabs under it, the selected mod's settings as rows on the left, a note on the selected row on the right, the place in the list ("2 / 5") at the bottom left and the prompts at the bottom right.
 
 - It is one transparent window over the whole game window that never takes focus (`page.cpp`). While it is open `inputblock::hold` keeps pad and keyboard input from the game. The key that opened it does not count until it is let go.
