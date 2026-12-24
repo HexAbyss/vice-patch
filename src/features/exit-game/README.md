@@ -25,10 +25,10 @@ Files: `exit_game.cpp` (the behaviour), `overlay.cpp` (the drawing, for the fall
 
 ## Save and exit (autosave)
 
-The second row is "Save and exit". Choosing it closes the pause menu, asks the game for a save (`standalone_autosave.cpp`: `MISC::_REQUEST_SCRIPT_SAVE` on the game's script thread, about two seconds), checks that a new version of the SARC0015 save was written and can be read, and only then closes the game window normally. If the save cannot be confirmed the game stays open and a choice is shown: quit without saving, or return to the game.
+The second row is "Save and exit". Choosing it closes the pause menu, asks the game for a save (`standalone_autosave.cpp`), checks that a new version of the SARC0015 save was written and can be read, and only then closes the game window normally. If the save cannot be confirmed the game stays open and a choice is shown: quit without saving, or return to the game.
 
 - Strips in the style of the game's own panels show the progress: "Autosaving" (at least three seconds), then "Exiting game". After eight seconds a "Quit now without saving" button is offered, never while the game is handing over or writing the save.
 - The row reads "Saving..." with a turning circle while it works. Opening the pause menu again mid-flow pauses the flow, and the game's own write is never interrupted.
 - The loading circle windows are shown once at game start with no opacity (`question::warm`), so no window appears for the first time at the click; that first appearance used to flash the window behind the game for a moment.
 - Escape for the player is sent as a real key press and through the key table (`inputblock::pressKey`).
-- With the optional VISE bridge (`src/vise_plugin.cpp`, `VicePatchViseTick`) the same save runs on VISE's script thread. `auto_vise_install.cpp` puts the plugin copy in `plugins\` when VISE is present.
+- Two ways to ask, one flow. Without VISE the mod hooks the game's script thread and calls the game's own autosave request; the game commits the save on its own schedule, about 40 seconds later. With VISE present the same DLL also runs as its plugin (`src/vise_plugin.cpp`, `VicePatchViseTick`) and asks with `MISC::_REQUEST_SCRIPT_SAVE` on VISE's script thread, which is written in about two seconds. `auto_vise_install.cpp` puts the plugin copy in `plugins\` when VISE is installed. Both ways wait for the same check on disk before the game closes.
