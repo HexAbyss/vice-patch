@@ -3,7 +3,9 @@
 #include "shared/log.h"
 
 namespace {
-constexpr uintptr_t kLookPull = 0x00e4e3d0;   // a function whose first bytes identify the build
+// The supported build, as its PE header says (link time and image size).
+constexpr uint32_t kBuildStamp = 0x6af783d4, kImageSize = 0x0b06d000;
+constexpr uintptr_t kLookPull = 0x00e4e3d0;   // a function whose first bytes identify the build when the header does not
 constexpr uint8_t kPrologue[8] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53};
 constexpr uintptr_t kFrontend = 0x09848c01, kUserPause = 0x0abbe2e0, kMenuPause = 0x0abbe2e1, kSysPause = 0x07446278,
                     kExtraPause = 0x07453ed0;
@@ -17,7 +19,7 @@ template <class T> bool peek(uintptr_t addr, T& out) {
 }
 
 // Whether n bytes at addr are committed and readable. The scan below touches many images that are smaller than the offset it
-// reads, and a read that faults (even a caught one) shows up in Vodka's log as a first-chance exception.
+// reads, and a read that faults (even a caught one) shows up in the launcher's log as a first-chance exception.
 bool readable(uintptr_t addr, size_t n) {
     MEMORY_BASIC_INFORMATION mbi;
     if (!VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof mbi)) return false;
@@ -28,8 +30,7 @@ bool readable(uintptr_t addr, size_t n) {
 bool plausible(uint64_t p) { return p >= 0x10000 && (p >> 47) == 0 && (p & 3) == 0; }
 
 // The HUD manager keeps its components in a table sorted by hash, 16 bytes an entry. A component shows when its
-// state byte says so (the title's own test, as Vodka found it).
-// The HUD manager keeps its components in a table sorted by hash, 16 bytes an entry.
+// state byte says so (the title's own test).
 uint64_t findComponent(uint32_t hash) {
     uint64_t mgr, entries;
     uint16_t count;
@@ -75,9 +76,19 @@ bool hudShows(uint32_t hash) {
     return false;
 }
 
+bool headerMatches(uintptr_t base) {
+    IMAGE_DOS_HEADER dos;
+    IMAGE_NT_HEADERS64 nt;
+    return game::copy(&dos, base, sizeof dos) && game::copy(&nt, base + dos.e_lfanew, sizeof nt) &&
+           nt.FileHeader.TimeDateStamp == kBuildStamp && nt.OptionalHeader.SizeOfImage == kImageSize;
+}
+
+// The header is asked first: other mods hook the game's code (the function checked below among it) and leave the header alone.
+// The code still counts, for a launcher that rewrites the header.
 bool isGame(uintptr_t base) {
     uint16_t mz;
     if (!readable(base, 2) || !peek(base, mz) || mz != 0x5A4D) return false;
+    if (headerMatches(base)) return true;
     if (!readable(base + kLookPull, 8)) return false;
     for (int i = 0; i < 8; i++) {
         uint8_t b;
@@ -91,7 +102,7 @@ namespace game {
 uintptr_t base() { return g_base; }
 
 // The memory scans probe tens of thousands of addresses that are not mapped. A caught fault still counts as a first-chance
-// exception (Vodka logs each one and the game slows to a crawl), so the region is checked first; each thread remembers the last.
+// exception (the launcher logs each one and the game slows to a crawl), so the region is checked first; each thread remembers the last.
 bool copy(void* dst, uintptr_t src, size_t n) {
     thread_local uintptr_t lo, hi;
     for (size_t done = 0; done < n;) {
@@ -113,7 +124,7 @@ bool copy(void* dst, uintptr_t src, size_t n) {
     return true;
 }
 uintptr_t hudComponent(uint32_t hash) { return g_base ? findComponent(hash) : 0; }
-// Finds the title's image. It is mapped by Vodka's own loader, so it is not in the module list: look at the start of
+// Finds the title's image. It is mapped by the launcher's own loader, so it is not in the module list: look at the start of
 // every allocation for a PE header with the right function inside.
 bool attach() {
     if (g_base) return true;
@@ -124,7 +135,7 @@ bool attach() {
         uintptr_t at = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
         uint16_t mz;
         if (mbi.State != MEM_COMMIT || mbi.AllocationBase != mbi.BaseAddress || !peek(at, mz) || mz != 0x5A4D) continue;
-        if (isGame(at)) return g_base = at, vp::log("game image at %p", mbi.BaseAddress), true;
+        if (isGame(at)) return g_base = at, vp::log("game image at %p (header %s)", mbi.BaseAddress, headerMatches(at) ? "matches" : "differs"), true;
         if (!reported) {
             uint8_t b[8] = {};
             if (readable(at + kLookPull, 8)) for (int i = 0; i < 8; i++) peek(at + kLookPull + i, b[i]);
@@ -147,6 +158,6 @@ bool read(State& s) {
     return true;
 }
 
-// The pause menu is the HUD component that Vodka also uses to tell it apart. The other bytes are logged to check this.
+// The pause menu is the HUD component that the launcher also uses to tell it apart. The other bytes are logged to check this.
 bool pauseMenuOpen(const State& s) { return s.hudPause != 0; }
 }  // namespace game

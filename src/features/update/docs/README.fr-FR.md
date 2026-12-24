@@ -30,7 +30,7 @@ Le ciel met quelques centaines de millisecondes à se dessiner, il est donc dess
 
 ## Langue
 
-La page commence dans la langue du jeu (`LARP_GAME_LANGUAGE`, sinon celle de Windows, sinon celle du menu pause) et le joueur peut la changer avec une bande d'onglets en bas à gauche, dans le style des barres d'onglets du jeu : flèches gauche et droite, LB et RB (L1 et R1 sur PlayStation), ou un clic sur un onglet ou sur les boutons aux extrémités. Elle propose les 13 langues du launcher. Le choix est enregistré sous `language=` dans `hexabyss-update.ini` et vaut pour les écrans des mods ; la ligne Quitter le jeu continue de suivre la langue du jeu.
+La page commence dans la langue du jeu (le réglage du lanceur, sinon celle de Windows, sinon celle du menu pause) et le joueur peut la changer avec une bande d'onglets en bas à gauche, dans le style des barres d'onglets du jeu : flèches gauche et droite, LB et RB (L1 et R1 sur PlayStation), ou un clic sur un onglet ou sur les boutons aux extrémités. Elle propose les 13 langues du launcher. Le choix est enregistré sous `language=` dans `hexabyss-update.ini` et vaut pour les écrans des mods ; la ligne Quitter le jeu continue de suivre la langue du jeu.
 
 Les textes de la page sont dans `strings.cpp` (les traductions sont celles de ce projet). Les notes de version viennent du manifeste, un texte par langue quand le mainteneur les fournit. Chaque ligne peut commencer par `[new]`, `[better]`, `[fix]` ou `[thanks]` ; la page regroupe les lignes sous ces titres (les titres sont dans `strings.cpp`), dans cet ordre, et saute les groupes vides. Voir docs/UPDATING.md.
 

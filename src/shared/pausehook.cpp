@@ -20,7 +20,7 @@
 
 namespace vp::pausehook {
 namespace {
-// One game build: the one Vodka runs. The bytes are checked before anything is written.
+// One game build: the supported one. The bytes are checked before anything is written.
 constexpr uintptr_t kParse = 0x4062610, kAttach = 0x57E5AB0, kIsPanel = 0x593240, kAttr = 0x44FDF0;
 constexpr uintptr_t kCopy = 0x40786E0, kInsert = 0x4FB59E0, kRoute = 0x22BEE30;   // copy a source element, link it after another; route a command
 constexpr uintptr_t kRowVt = 0x6310470, kTextVt = 0x61A2C90, kTextDerivedVt = 0x61A38E0;

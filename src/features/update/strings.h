@@ -19,7 +19,7 @@ struct Text {
 };
 const Text& get(const wchar_t* locale);   // in the game's language, English when there is no match
 
-// The languages the player can pick: the ones Vodka offers for the game.
+// The languages the player can pick: the ones the launcher offers for the game.
 struct Lang { const wchar_t* code; const wchar_t* name; };   // name: in the language itself
 int count();
 const Lang& lang(int index);

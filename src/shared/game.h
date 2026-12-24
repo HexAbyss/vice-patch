@@ -1,5 +1,4 @@
-// Reads the game's own state from memory. The addresses are those of one game build (the same build Vodka
-// targets); the offsets were found by the Vodka project (https://github.com/skuza-oss/vodka, crates/larp-hle/src/mouselook.rs).
+// Reads the game's own state from memory. The addresses are those of one game build.
 #pragma once
 #include <cstdint>
 
