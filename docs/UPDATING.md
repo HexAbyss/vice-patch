@@ -41,7 +41,7 @@ Mods that carry this module find each other inside the game through a named bloc
 
 ## Releasing (maintainers)
 
-One time: `powershell -File scripts\sign-update.ps1 -NewKey`. It saves the private key to `%USERPROFILE%\.hexabyss\update-key.json` and prints the public key for `src/features/update/config.h`. Back the private key up and keep it out of every repository. If it is lost, installed copies can never be updated again, because they only trust the old public key.
+One time: `powershell -File scripts\sign-update.ps1 -NewKey`. It saves the private key to `%USERPROFILE%\update-key.json` (or to the file named in `UPDATE_KEY_FILE`, when it is set) and prints the public key for `src/features/update/config.h`. Back the private key up and keep it out of every repository. If it is lost, installed copies can never be updated again, because they only trust the old public key.
 
 For each release:
 

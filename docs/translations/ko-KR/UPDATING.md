@@ -41,7 +41,7 @@
 
 ## 릴리스 만들기(관리자)
 
-한 번만: `powershell -File scripts\sign-update.ps1 -NewKey`. 개인 키를 `%USERPROFILE%\.hexabyss\update-key.json`에 저장하고 `src/features/update/config.h`에 넣을 공개 키를 출력합니다. 개인 키는 백업하고 어떤 저장소에도 넣지 마세요. 잃어버리면 설치된 복사본은 다시는 업데이트할 수 없습니다. 옛 공개 키만 신뢰하기 때문입니다.
+한 번만: `powershell -File scripts\sign-update.ps1 -NewKey`. 개인 키를 `%USERPROFILE%\update-key.json`(`UPDATE_KEY_FILE`이 설정되어 있으면 그 파일)에 저장하고 `src/features/update/config.h`에 넣을 공개 키를 출력합니다. 개인 키는 백업하고 어떤 저장소에도 넣지 마세요. 잃어버리면 설치된 복사본은 다시는 업데이트할 수 없습니다. 옛 공개 키만 신뢰하기 때문입니다.
 
 릴리스마다:
 

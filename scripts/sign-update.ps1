@@ -20,7 +20,7 @@ param(
     [string[]]$Files,
     $Notes,   # a text, or a hashtable of one text per locale: @{ en = '...'; 'pt-BR' = '...' }
     [string]$Out = 'dist',
-    [string]$KeyFile = (Join-Path $env:USERPROFILE '.hexabyss\update-key.json')
+    [string]$KeyFile = $(if ($env:UPDATE_KEY_FILE) { $env:UPDATE_KEY_FILE } else { Join-Path $env:USERPROFILE 'update-key.json' })
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security

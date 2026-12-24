@@ -41,7 +41,7 @@ Les mods qui embarquent ce module se trouvent entre eux dans le jeu grâce à un
 
 ## Publier une release (mainteneurs)
 
-Une seule fois : `powershell -File scripts\sign-update.ps1 -NewKey`. Cela enregistre la clé privée dans `%USERPROFILE%\.hexabyss\update-key.json` et affiche la clé publique pour `src/features/update/config.h`. Sauvegardez la clé privée et gardez-la hors de tout dépôt. Si elle est perdue, les copies installées ne pourront plus jamais être mises à jour, car elles ne font confiance qu'à l'ancienne clé publique.
+Une seule fois : `powershell -File scripts\sign-update.ps1 -NewKey`. Cela enregistre la clé privée dans `%USERPROFILE%\update-key.json` (ou dans le fichier indiqué par `UPDATE_KEY_FILE`, si elle est définie) et affiche la clé publique pour `src/features/update/config.h`. Sauvegardez la clé privée et gardez-la hors de tout dépôt. Si elle est perdue, les copies installées ne pourront plus jamais être mises à jour, car elles ne font confiance qu'à l'ancienne clé publique.
 
 Pour chaque release :
 
