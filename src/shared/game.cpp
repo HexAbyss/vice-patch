@@ -3,7 +3,9 @@
 #include "shared/log.h"
 
 namespace {
-constexpr uintptr_t kLookPull = 0x00e4e3d0;   // a function whose first bytes identify the build
+// The supported build, as its PE header says (link time and image size).
+constexpr uint32_t kBuildStamp = 0x6af783d4, kImageSize = 0x0b06d000;
+constexpr uintptr_t kLookPull = 0x00e4e3d0;   // a function whose first bytes identify the build when the header does not
 constexpr uint8_t kPrologue[8] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53};
 constexpr uintptr_t kFrontend = 0x09848c01, kUserPause = 0x0abbe2e0, kMenuPause = 0x0abbe2e1, kSysPause = 0x07446278,
                     kExtraPause = 0x07453ed0;
@@ -75,9 +77,19 @@ bool hudShows(uint32_t hash) {
     return false;
 }
 
+bool headerMatches(uintptr_t base) {
+    IMAGE_DOS_HEADER dos;
+    IMAGE_NT_HEADERS64 nt;
+    return game::copy(&dos, base, sizeof dos) && game::copy(&nt, base + dos.e_lfanew, sizeof nt) &&
+           nt.FileHeader.TimeDateStamp == kBuildStamp && nt.OptionalHeader.SizeOfImage == kImageSize;
+}
+
+// The header is asked first: other mods hook the game's code (the function checked below among it) and leave the header alone.
+// The code still counts, for a launcher that rewrites the header.
 bool isGame(uintptr_t base) {
     uint16_t mz;
     if (!readable(base, 2) || !peek(base, mz) || mz != 0x5A4D) return false;
+    if (headerMatches(base)) return true;
     if (!readable(base + kLookPull, 8)) return false;
     for (int i = 0; i < 8; i++) {
         uint8_t b;
@@ -124,7 +136,7 @@ bool attach() {
         uintptr_t at = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
         uint16_t mz;
         if (mbi.State != MEM_COMMIT || mbi.AllocationBase != mbi.BaseAddress || !peek(at, mz) || mz != 0x5A4D) continue;
-        if (isGame(at)) return g_base = at, vp::log("game image at %p", mbi.BaseAddress), true;
+        if (isGame(at)) return g_base = at, vp::log("game image at %p (header %s)", mbi.BaseAddress, headerMatches(at) ? "matches" : "differs"), true;
         if (!reported) {
             uint8_t b[8] = {};
             if (readable(at + kLookPull, 8)) for (int i = 0; i < 8; i++) peek(at + kLookPull + i, b[i]);
