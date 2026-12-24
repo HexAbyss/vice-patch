@@ -42,17 +42,17 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 
 | File | What it gives |
 |---|---|
-| `game.cpp` | the game's state read from memory, with addresses taken from Vodka |
+| `game.cpp` | the game's state read from memory |
 | `window.cpp` | finding the game window and whether it is in front |
 | `devices.cpp` | the device of the latest real input, found by the mod alone: keyboard and mouse through low-level hooks, pads through XInput and Windows.Gaming.Input (PlayStation told from Xbox by vendor) |
 | `input.cpp` | the last input device (keyboard or mouse against pad, and which pad) for the prompts and the pointer, from `devices.cpp` |
 | `pad.cpp` | pad buttons from SDL3 and XInput, for the keys our own screens answer to |
-| `inputblock.cpp` | hiding input from the game on every path (Vodka's table, SDL, XInput, keyboard messages and polling), and adding pad buttons to what it reads |
+| `inputblock.cpp` | hiding input from the game on every path (the launcher's table, SDL, XInput, keyboard messages and polling), and adding pad buttons to what it reads |
 | `pausehook.cpp` | adding rows to the game's own pause list as it builds it, telling them from the rows of other mods, and noticing Accept on them (the method is in [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)) |
 | `texthook.cpp` | texts of our own for the game's labels |
 | `pausemenu.cpp` | which pause row is selected, and (for the fallback) drawing a row as unselected with the game's own code |
 | `gamelang.cpp` | the language set in the game, read from its pause-menu text |
-| `lastinput.cpp` | Vodka's byte that says which kind of device was used last: only written, so the game's prompts follow the device found by `devices.cpp` |
+| `lastinput.cpp` | the byte that says which kind of device was used last: only written, so the game's prompts follow the device found by `devices.cpp` |
 | `gamestart.cpp` | when the game has started (the HUD component of its opening shows, read from the game's memory), which begins the startup blocks, and whether the opening is on |
 | `settings.cpp` | what the player chose, in `hexabyss-update.ini` in the mods folder: the language, the star offer and each mod's own numbers |
 | `inifile.cpp` | lays out a section of that file with a title and a description above each group of settings and an explanation after each value, so it can be edited by hand (`setValue` keeps that explanation when a value changes); `src/settings_layout.cpp` lists the groups of the Vice Patch section (a feature that keeps a new setting there adds its group) and `main.cpp` runs it once at the start |
@@ -65,7 +65,7 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 
 ## Build and try
 
-`build.bat` makes `build\dist\VicePatch.dll`. Close Vodka, copy the DLL to its `mods` folder, start the game. The log is `VicePatch.log` next to the DLL, and the one from the run before is `VicePatch.previous.log`.
+`build.bat` makes `build\dist\VicePatch.dll`. Close the game, copy the DLL to its `mods` folder, start the game. The log is `VicePatch.log` next to the DLL, and the one from the run before is `VicePatch.previous.log`.
 
 `test.bat` builds and runs the updater's checks, which do not need the game.
 

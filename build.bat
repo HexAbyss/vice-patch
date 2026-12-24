@@ -1,6 +1,6 @@
 @echo off
 rem Vice Patch - builds build\dist\VicePatch.dll with MSVC (Visual Studio or the Build Tools, with "Desktop development with C++").
-rem The DLL is the whole mod: put it in Vodka's mods folder.
+rem The DLL is the whole mod: put it in the mods folder.
 rem Sources: src\*.cpp, src\shared\*.cpp, src\shared\update\*.cpp and src\features\<name>\*.cpp. Each folder is compiled on its own, so two
 rem features can have files with the same name.
 setlocal EnableExtensions
