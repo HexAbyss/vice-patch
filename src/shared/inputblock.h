@@ -15,6 +15,7 @@ bool gameRead(uint32_t& buttons, float& lx, float& ly);
 void onGameRead(void (*fn)());   // fn runs on the thread that reads the pad, each time the game reads it
 void maskMove(bool up, bool down);   // while on, the game sees no "up" and/or no "down" (D-pad, left stick, arrows, W and S)
 void press(unsigned buttons);   // adds these pad buttons (the launcher's bits, A is 0x4) to what the game reads, until press(0)
+void pressKey(unsigned vk);   // adds this keyboard key (virtual-key code) to what the game reads; 0 lets go
 void release();          // ends set(true) at once, so what is held reaches the game as a fresh press
 void heartbeat();      // the loop calls this every tick; if it stops for a moment (a stall), the block lifts itself
 void hold(bool on);    // a screen or question is up: no input reaches the game until every hold(true) has a hold(false); release() does not end it
