@@ -5,6 +5,8 @@
 #include <string>
 #include "features.h"
 #include "features/update/config.h"
+#include "features/loading-cover/cover.h"
+#include "auto_vise_install.h"
 #include "shared/diagnostic.h"
 #include "shared/feature.h"
 #include "shared/game.h"
@@ -37,6 +39,11 @@ std::wstring gameLocale() {
     return v;
 }
 
+DWORD WINAPI installViseCompanion(LPVOID module) {
+    vp::ensureVisePlugin(static_cast<HMODULE>(module));
+    return 0;
+}
+
 DWORD WINAPI run(LPVOID) {
     wchar_t path[MAX_PATH];
     HMODULE self;
@@ -46,6 +53,7 @@ DWORD WINAPI run(LPVOID) {
     dir.resize(dir.find_last_of(L'\\') + 1);
     vp::openLog(dir.c_str());
     vp::organizeSettings(dir);
+    if (HANDLE installer = CreateThread(nullptr, 0, installViseCompanion, self, 0, nullptr)) CloseHandle(installer);
 
     std::wstring locale = gameLocale();
     vp::log("Vice Patch %s%s started, language %ls", vp::update_feature::kVersion, kBuild, locale.c_str());
@@ -68,6 +76,7 @@ DWORD WINAPI run(LPVOID) {
 
         ULONGLONG now = GetTickCount64();
         vp::inputblock::heartbeat();   // if this loop stalls, what is hidden from the game is given back
+        if (!vp::loading_cover::done()) vp::loading_cover::tick(vp::gameWindow(), now);   // the loading cover, from the moment the window is up
         if (!attached) {
             if (now < nextAttach) continue;
             nextAttach = now + 500;
@@ -126,6 +135,8 @@ DWORD WINAPI run(LPVOID) {
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
+        if (vp::isUpdateHelper()) return TRUE;
+        if (vp::isVisePlugin(inst)) return TRUE;   // the ASI forwards VISE ticks to the DLL in mods; no second worker
         DisableThreadLibraryCalls(inst);
         CloseHandle(CreateThread(nullptr, 0, run, nullptr, 0, nullptr));  // not in the loader lock: the windows and the poll run there
     }

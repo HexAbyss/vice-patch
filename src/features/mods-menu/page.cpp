@@ -242,7 +242,7 @@ void toggle(Graphics& g, double s, double y, double rowH, int value, const std::
 }
 
 // A choice: the option's name, then "n / count" and an arrow at each side.
-void choice(Graphics& g, double s, double y, double rowH, int value, int count, const std::wstring& word, bool on, bool enabled, const FontFamily& seg, RECT& prev, RECT& next) {
+void choice(Graphics& g, double s, double y, double rowH, int value, int count, const std::wstring& word, bool on, bool enabled, const FontFamily& seg, RECT& prev, RECT& next, bool compact = false) {
     double cy = y + rowH / 2;
     BYTE fade = enabled ? 255 : 110;
     Font font(&seg, (REAL)(25 * s), FontStyleRegular, UnitPixel);
@@ -252,14 +252,31 @@ void choice(Graphics& g, double s, double y, double rowH, int value, int count, 
     mid.SetLineAlignment(StringAlignmentCenter);
     mid.SetFormatFlags(StringFormatFlagsNoWrap);
     SolidBrush ink(on ? Color(fade, 28, 24, 40) : Color(fade, 230, 230, 230)), faint(on ? Color(fade, 98, 84, 108) : Color((BYTE)(fade * 190 / 255), 214, 196, 216));
-    g.DrawString(word.c_str(), -1, &font, RectF((REAL)((g_c.textRight - 300) * s), (REAL)(y * s), (REAL)(300 * s), (REAL)(rowH * s)), &rightAlign, &ink);
-    std::wstring n = std::to_wstring(value + 1), of = L"/ " + std::to_wstring(count);
-    g.DrawString(n.c_str(), -1, &font, RectF((REAL)(g_c.countX * s), (REAL)(y * s), (REAL)(40 * s), (REAL)(rowH * s)), &mid, &ink);
-    g.DrawString(of.c_str(), -1, &font, RectF((REAL)((g_c.countX + 30) * s), (REAL)(y * s), (REAL)(70 * s), (REAL)(rowH * s)), &mid, &faint);
+    double compactLeft = 0, compactRight = 0;
+    if (compact) {
+        // Center the value and place each arrow the same distance from
+        // its measured edge. All coordinates scale with the menu.
+        RectF bounds;
+        g.MeasureString(word.c_str(), -1, &font, PointF(0, 0), &bounds);
+        double center = (g_c.nextX - 92) * s;
+        double half = bounds.Width / 2;
+        compactLeft = center - half - 18 * s;
+        compactRight = center + half + 18 * s;
+        g.DrawString(word.c_str(), -1, &font,
+            RectF((REAL)(center - half - 2 * s), (REAL)(y * s),
+                  (REAL)(bounds.Width + 4 * s), (REAL)(rowH * s)), &mid, &ink);
+    } else {
+        g.DrawString(word.c_str(), -1, &font, RectF((REAL)((g_c.textRight - 300) * s), (REAL)(y * s), (REAL)(300 * s), (REAL)(rowH * s)), &rightAlign, &ink);
+        std::wstring n = std::to_wstring(value + 1), of = L"/ " + std::to_wstring(count);
+        g.DrawString(n.c_str(), -1, &font, RectF((REAL)(g_c.countX * s), (REAL)(y * s), (REAL)(40 * s), (REAL)(rowH * s)), &mid, &ink);
+        g.DrawString(of.c_str(), -1, &font, RectF((REAL)((g_c.countX + 30) * s), (REAL)(y * s), (REAL)(70 * s), (REAL)(rowH * s)), &mid, &faint);
+    }
     Pen arrow(on ? Color(fade, 28, 24, 40) : Color(fade, 230, 230, 230), (REAL)(2.0 * s));
     arrow.SetStartCap(LineCapRound); arrow.SetEndCap(LineCapRound); arrow.SetLineJoin(LineJoinRound);
     for (int side = -1; side <= 1; side += 2) {
-        double ax = (side < 0 ? g_c.prevX : g_c.nextX) * s, d = 9 * s;
+        double ax = compact ? (side < 0 ? compactLeft : compactRight)
+                            : (side < 0 ? g_c.prevX : g_c.nextX) * s;
+        double d = 9 * s;
         PointF pts[3] = {PointF((REAL)(ax - side * d * 0.5), (REAL)(cy * s - d)), PointF((REAL)(ax + side * d * 0.5), (REAL)(cy * s)), PointF((REAL)(ax - side * d * 0.5), (REAL)(cy * s + d))};
         g.DrawLines(&arrow, pts, 3);
         RECT r = {(LONG)(ax - 16 * s), (LONG)(y * s), (LONG)(ax + 16 * s), (LONG)((y + rowH) * s)};
@@ -350,7 +367,7 @@ void renderPage(Bitmap& bmp, int w, int h, double s, const vp::mods_menu::page::
         switch (it.kind) {
         case Kind::Slider: slider(g, s, y, kRowH, it.value, it.max, on, it.enabled, seg, track); break;
         case Kind::Toggle: toggle(g, s, y, kRowH, it.value, it.text, on, it.enabled, seg); act = (LONG)((g_c.switchX - 160) * s); break;
-        case Kind::Choice: choice(g, s, y, kRowH, it.value, it.max, it.text, on, it.enabled, seg, prev, next); act = (LONG)(g_c.textRight * s) - 200; break;
+        case Kind::Choice: choice(g, s, y, kRowH, it.value, it.max, it.text, on, it.enabled, seg, prev, next, it.compactChoice); act = (LONG)(g_c.textRight * s) - 200; break;
         case Kind::Radio: radio(g, s, y, kRowH, it.value, on, it.enabled); act = (LONG)(g_c.left * s); break;
         default: break;
         }

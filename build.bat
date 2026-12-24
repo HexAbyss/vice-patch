@@ -61,7 +61,10 @@ for /d %%D in (src\features\*) do (
 )
 rem link does not expand wildcards in subfolders, so the object files go in a list.
 (for /r build\obj %%F in (*.obj) do echo "%%F") > build\objects.rsp
-link /nologo /DLL /MACHINE:X64 /Brepro /OUT:build\dist\VicePatch.dll @build\objects.rsp user32.lib gdi32.lib gdiplus.lib xinput.lib winhttp.lib bcrypt.lib ole32.lib shell32.lib
+rem The loading circle's frames are embedded in the DLL.
+rc /nologo /fo build\save_art.res src\shared\save_art.rc
+if errorlevel 1 goto fail
+link /nologo /DLL /MACHINE:X64 /Brepro /OUT:build\dist\VicePatch.dll @build\objects.rsp build\save_art.res user32.lib gdi32.lib gdiplus.lib xinput.lib winhttp.lib bcrypt.lib ole32.lib shell32.lib mfplat.lib mfreadwrite.lib mfuuid.lib shlwapi.lib propsys.lib
 if errorlevel 1 goto fail
 echo.
 echo Built build\dist\VicePatch.dll
