@@ -30,7 +30,7 @@ Schritte:
 
 ## Sprache
 
-Die Seite startet in der Spielsprache (`LARP_GAME_LANGUAGE`, sonst die von Windows, sonst die des Pausenmenüs), und der Spieler kann sie mit einer Reiterleiste unten links ändern, im Stil der Reiterleisten des Spiels: Pfeile links und rechts, LB und RB (L1 und R1 auf PlayStation) oder ein Klick auf einen Reiter oder die Tasten an den Enden. Sie hat die 13 Sprachen, die der Launcher anbietet. Die Wahl wird als `language=` in `hexabyss-update.ini` gespeichert und gilt für die eigenen Bildschirme der Mods; die Zeile Spiel beenden folgt weiter der Spielsprache.
+Die Seite startet in der Spielsprache (die Einstellung des Launchers, sonst die von Windows, sonst die des Pausenmenüs), und der Spieler kann sie mit einer Reiterleiste unten links ändern, im Stil der Reiterleisten des Spiels: Pfeile links und rechts, LB und RB (L1 und R1 auf PlayStation) oder ein Klick auf einen Reiter oder die Tasten an den Enden. Sie hat die 13 Sprachen, die der Launcher anbietet. Die Wahl wird als `language=` in `hexabyss-update.ini` gespeichert und gilt für die eigenen Bildschirme der Mods; die Zeile Spiel beenden folgt weiter der Spielsprache.
 
 Die Texte der Seite stehen in `strings.cpp` (die Übersetzungen stammen von diesem Projekt). Die Versionshinweise kommen aus dem Manifest, ein Text je Sprache, wenn der Betreuer sie liefert. Jede Zeile kann mit `[new]`, `[better]`, `[fix]` oder `[thanks]` beginnen; die Seite gruppiert die Zeilen unter diesen Titeln (die Titel stehen in `strings.cpp`), in dieser Reihenfolge, und überspringt leere Gruppen. Siehe docs/UPDATING.md.
 

@@ -9,7 +9,7 @@
 namespace {
 struct Sdl {
     int* (*gamepads)(int*) = nullptr;            // SDL_GetGamepads: a list of ids, to SDL_free
-    void* (*fromId)(int) = nullptr;              // SDL_GetGamepadFromID: a pad Vodka already opened
+    void* (*fromId)(int) = nullptr;              // SDL_GetGamepadFromID: a pad the launcher already opened
     bool (*button)(void*, int) = nullptr;        // SDL_GetGamepadButton
     int16_t (*axis)(void*, int) = nullptr;       // SDL_GetGamepadAxis
     void (*release)(void*) = nullptr;            // SDL_free
@@ -21,7 +21,7 @@ struct Sdl {
 const Sdl& sdl() {
     static Sdl s;
     if (s.ok()) return s;
-    if (HMODULE m = GetModuleHandleW(L"SDL3.dll")) {   // loaded by Vodka; not loaded yet means try again later
+    if (HMODULE m = GetModuleHandleW(L"SDL3.dll")) {   // loaded by the launcher; not loaded yet means try again later
         s.gamepads = reinterpret_cast<int* (*)(int*)>(GetProcAddress(m, "SDL_GetGamepads"));
         s.fromId = reinterpret_cast<void* (*)(int)>(GetProcAddress(m, "SDL_GetGamepadFromID"));
         s.button = reinterpret_cast<bool (*)(void*, int)>(GetProcAddress(m, "SDL_GetGamepadButton"));
@@ -60,7 +60,7 @@ int quantize(int v) { return (v > 9000 || v < -9000) ? v / 4096 : 0; }   // a de
 }  // namespace
 
 namespace vp::pad {
-// Vodka reads Sony's pads straight from HID (the DualShock 4 and the DualSense, wired, wireless or on Bluetooth), so that is where
+// The launcher reads Sony's pads straight from HID (the DualShock 4 and the DualSense, wired, wireless or on Bluetooth), so that is where
 // to look first. Then SDL's gamepad types 4 to 6 (PlayStation 3, 4 and 5), for a pad that a remapper shows to SDL as one.
 // A pad that only XInput sees is an Xbox one.
 bool sonyHid() {

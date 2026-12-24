@@ -19,7 +19,7 @@ template <class T> bool peek(uintptr_t addr, T& out) {
 }
 
 // Whether n bytes at addr are committed and readable. The scan below touches many images that are smaller than the offset it
-// reads, and a read that faults (even a caught one) shows up in Vodka's log as a first-chance exception.
+// reads, and a read that faults (even a caught one) shows up in the launcher's log as a first-chance exception.
 bool readable(uintptr_t addr, size_t n) {
     MEMORY_BASIC_INFORMATION mbi;
     if (!VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof mbi)) return false;
@@ -30,8 +30,7 @@ bool readable(uintptr_t addr, size_t n) {
 bool plausible(uint64_t p) { return p >= 0x10000 && (p >> 47) == 0 && (p & 3) == 0; }
 
 // The HUD manager keeps its components in a table sorted by hash, 16 bytes an entry. A component shows when its
-// state byte says so (the title's own test, as Vodka found it).
-// The HUD manager keeps its components in a table sorted by hash, 16 bytes an entry.
+// state byte says so (the title's own test).
 uint64_t findComponent(uint32_t hash) {
     uint64_t mgr, entries;
     uint16_t count;
@@ -103,7 +102,7 @@ namespace game {
 uintptr_t base() { return g_base; }
 
 // The memory scans probe tens of thousands of addresses that are not mapped. A caught fault still counts as a first-chance
-// exception (Vodka logs each one and the game slows to a crawl), so the region is checked first; each thread remembers the last.
+// exception (the launcher logs each one and the game slows to a crawl), so the region is checked first; each thread remembers the last.
 bool copy(void* dst, uintptr_t src, size_t n) {
     thread_local uintptr_t lo, hi;
     for (size_t done = 0; done < n;) {
@@ -125,7 +124,7 @@ bool copy(void* dst, uintptr_t src, size_t n) {
     return true;
 }
 uintptr_t hudComponent(uint32_t hash) { return g_base ? findComponent(hash) : 0; }
-// Finds the title's image. It is mapped by Vodka's own loader, so it is not in the module list: look at the start of
+// Finds the title's image. It is mapped by the launcher's own loader, so it is not in the module list: look at the start of
 // every allocation for a PE header with the right function inside.
 bool attach() {
     if (g_base) return true;
@@ -159,6 +158,6 @@ bool read(State& s) {
     return true;
 }
 
-// The pause menu is the HUD component that Vodka also uses to tell it apart. The other bytes are logged to check this.
+// The pause menu is the HUD component that the launcher also uses to tell it apart. The other bytes are logged to check this.
 bool pauseMenuOpen(const State& s) { return s.hudPause != 0; }
 }  // namespace game

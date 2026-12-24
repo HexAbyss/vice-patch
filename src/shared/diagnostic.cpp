@@ -95,13 +95,10 @@ void startup() {
     using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
     OSVERSIONINFOW os = {sizeof os};
     if (auto fn = reinterpret_cast<RtlGetVersionFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"))) fn(&os);
-    wchar_t exe[MAX_PATH];
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    const wchar_t* name = wcsrchr(exe, L'\\');
     SYSTEM_INFO si;
     GetNativeSystemInfo(&si);
-    log("diagnostic: Windows %lu.%lu build %lu, %lu logical processors, process %s", os.dwMajorVersion, os.dwMinorVersion, os.dwBuildNumber,
-        si.dwNumberOfProcessors, narrow(name ? name + 1 : exe).c_str());
+    log("diagnostic: Windows %lu.%lu build %lu, %lu logical processors", os.dwMajorVersion, os.dwMinorVersion, os.dwBuildNumber,
+        si.dwNumberOfProcessors);
 
     // The other mods: every file in the mods folder, by name and size.
     WIN32_FIND_DATAW fd;

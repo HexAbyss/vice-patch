@@ -1,6 +1,6 @@
 // Which device the player used last, found by this mod alone: the keyboard and mouse through low-level hooks (injected input,
-// such as Vodka's mouse made from the stick, is left out), and the pads by reading them (XInput, and Windows.Gaming.Input for the
-// pads XInput does not show, such as a PlayStation one). Nothing here asks the game, Vodka or the launcher.
+// such as the launcher's mouse made from the stick, is left out), and the pads by reading them (XInput, and Windows.Gaming.Input for the
+// pads XInput does not show, such as a PlayStation one). Nothing here asks the game or the launcher.
 #pragma once
 
 namespace vp::devices {

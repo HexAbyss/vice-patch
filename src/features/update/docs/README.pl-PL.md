@@ -30,7 +30,7 @@ Kroki:
 
 ## Język
 
-Strona zaczyna w języku gry (`LARP_GAME_LANGUAGE`, inaczej język Windows, inaczej to, co pokazuje menu pauzy), a gracz może go zmienić na pasku kart u dołu po lewej, w stylu pasków kart z gry: strzałki w lewo i prawo, LB i RB (L1 i R1 na PlayStation) albo kliknięcie karty lub przycisków na końcach. Ma 13 języków, które oferuje launcher. Wybór jest zapisywany jako `language=` w `hexabyss-update.ini` i dotyczy własnych ekranów modów; wiersz Wyjdź z gry nadal podąża za językiem gry.
+Strona zaczyna w języku gry (ustawienie launchera, inaczej język Windows, inaczej to, co pokazuje menu pauzy), a gracz może go zmienić na pasku kart u dołu po lewej, w stylu pasków kart z gry: strzałki w lewo i prawo, LB i RB (L1 i R1 na PlayStation) albo kliknięcie karty lub przycisków na końcach. Ma 13 języków, które oferuje launcher. Wybór jest zapisywany jako `language=` w `hexabyss-update.ini` i dotyczy własnych ekranów modów; wiersz Wyjdź z gry nadal podąża za językiem gry.
 
 Teksty strony są w `strings.cpp` (tłumaczenia są tego projektu). Informacje o wydaniu pochodzą z manifestu, po jednym tekście na język, gdy opiekun je dostarczy. Każdy wiersz może zaczynać się od `[new]`, `[better]`, `[fix]` lub `[thanks]`; strona grupuje wiersze pod tymi tytułami (tytuły są w `strings.cpp`), w tej kolejności, i pomija puste grupy. Zobacz docs/UPDATING.md.
 
