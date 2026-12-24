@@ -2,7 +2,7 @@
 
 [English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · [Italiano](README.it-IT.md) · [Polski](README.pl-PL.md) · [Русский](README.ru-RU.md) · [한국어](README.ko-KR.md) · **简体中文** · [繁體中文](README.zh-TW.md)
 
-在全屏页面上提供较新的版本，安装它并显示结果。检查、下载和替换文件的代码在 `src/shared/update/` 中；整体工作方式见 [docs/UPDATING.md](../../../../docs/UPDATING.md)。
+在全屏页面上提供较新的版本，安装它并显示结果。检查、下载和替换文件的代码在 `src/shared/update/` 中；整体工作方式见 [docs/UPDATING.md](../../../../docs/translations/zh-CN/UPDATING.md)。
 
 ## 何时出现
 

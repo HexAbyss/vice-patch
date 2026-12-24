@@ -2,7 +2,7 @@
 
 [English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · **Deutsch** · [Italiano](README.it-IT.md) · [Polski](README.pl-PL.md) · [Русский](README.ru-RU.md) · [한국어](README.ko-KR.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-Bietet eine neuere Version auf einer Vollbildseite an, installiert sie und zeigt, wie es gelaufen ist. Prüfen, Herunterladen und Ersetzen der Dateien liegen in `src/shared/update/`; wie alles funktioniert, steht in [docs/UPDATING.md](../../../../docs/UPDATING.md).
+Bietet eine neuere Version auf einer Vollbildseite an, installiert sie und zeigt, wie es gelaufen ist. Prüfen, Herunterladen und Ersetzen der Dateien liegen in `src/shared/update/`; wie alles funktioniert, steht in [docs/UPDATING.md](../../../../docs/translations/de-DE/UPDATING.md).
 
 ## Wann sie erscheint
 

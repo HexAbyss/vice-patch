@@ -2,7 +2,7 @@
 
 [English](../README.md) · [Português (Brasil)](README.pt-BR.md) · **Português (Portugal)** · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · [Italiano](README.it-IT.md) · [Polski](README.pl-PL.md) · [Русский](README.ru-RU.md) · [한국어](README.ko-KR.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-Propõe uma versão mais recente numa página em ecrã inteiro, instala-a e mostra como correu. A verificação, a transferência e a substituição de ficheiros estão em `src/shared/update/`; o funcionamento completo está em [docs/UPDATING.md](../../../../docs/UPDATING.md).
+Propõe uma versão mais recente numa página em ecrã inteiro, instala-a e mostra como correu. A verificação, a transferência e a substituição de ficheiros estão em `src/shared/update/`; o funcionamento completo está em [docs/UPDATING.md](../../../../docs/translations/pt-PT/UPDATING.md).
 
 ## Quando aparece
 

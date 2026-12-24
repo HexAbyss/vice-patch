@@ -1,5 +1,7 @@
 # Developing
 
+**English** · [Português (Brasil)](translations/pt-BR/DEVELOPING.md) · [Português (Portugal)](translations/pt-PT/DEVELOPING.md) · [Español (España)](translations/es-ES/DEVELOPING.md) · [Español (México)](translations/es-MX/DEVELOPING.md) · [Français](translations/fr-FR/DEVELOPING.md) · [Deutsch](translations/de-DE/DEVELOPING.md) · [Italiano](translations/it-IT/DEVELOPING.md) · [Polski](translations/pl-PL/DEVELOPING.md) · [Русский](translations/ru-RU/DEVELOPING.md) · [한국어](translations/ko-KR/DEVELOPING.md) · [简体中文](translations/zh-CN/DEVELOPING.md) · [繁體中文](translations/zh-TW/DEVELOPING.md)
+
 ## Layout
 
 ```
@@ -9,28 +11,37 @@ src
 ├── features.h
 ├── shared            code that more than one feature uses
 │   ├── devices.cpp
+│   ├── diagnostic.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
+│   ├── gamestart.cpp
 │   ├── hook.cpp
+│   ├── inifile.cpp
 │   ├── input.cpp
 │   ├── inputblock.cpp
 │   ├── lastinput.cpp
 │   ├── layered.h
 │   ├── log.cpp
 │   ├── pad.cpp
+│   ├── palms.cpp
+│   ├── palms_data.cpp
 │   ├── pausehook.cpp
 │   ├── pausemenu.cpp
 │   ├── question.cpp
+│   ├── settings.cpp
 │   ├── texthook.cpp
+│   ├── ui.cpp
 │   ├── window.cpp
 │   └── update        the updater: checking, downloading, replacing files (no drawing)
 └── features          one folder per fix, each with its own README.md
     ├── exit-game
+    ├── filters
+    ├── mods-menu
     ├── pad-cursor
     ├── skip-start
     └── update
-tests                 update_test.cpp, run by test.bat
+tests                 the checks run by test.bat
 scripts               sign-update.ps1, which signs a release
 ```
 
@@ -67,7 +78,7 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 
 `build.bat` makes `build\dist\VicePatch.dll`. Close the game, copy the DLL to its `mods` folder, start the game. The log is `VicePatch.log` next to the DLL, and the one from the run before is `VicePatch.previous.log`.
 
-`test.bat` builds and runs the updater's checks, which do not need the game.
+`test.bat` builds and runs the checks, which do not need the game.
 
 ## Things that bite
 

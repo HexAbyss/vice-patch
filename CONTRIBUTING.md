@@ -1,5 +1,7 @@
 # Contributing
 
+**English** · [Português (Brasil)](docs/translations/pt-BR/CONTRIBUTING.md) · [Português (Portugal)](docs/translations/pt-PT/CONTRIBUTING.md) · [Español (España)](docs/translations/es-ES/CONTRIBUTING.md) · [Español (México)](docs/translations/es-MX/CONTRIBUTING.md) · [Français](docs/translations/fr-FR/CONTRIBUTING.md) · [Deutsch](docs/translations/de-DE/CONTRIBUTING.md) · [Italiano](docs/translations/it-IT/CONTRIBUTING.md) · [Polski](docs/translations/pl-PL/CONTRIBUTING.md) · [Русский](docs/translations/ru-RU/CONTRIBUTING.md) · [한국어](docs/translations/ko-KR/CONTRIBUTING.md) · [简体中文](docs/translations/zh-CN/CONTRIBUTING.md) · [繁體中文](docs/translations/zh-TW/CONTRIBUTING.md)
+
 Thanks for helping. Vice Patch is one DLL with fixes and small additions for the game. Each fix lives in its own folder, so a contribution is usually one folder and one line in a list.
 
 ## Found something wrong in the game?

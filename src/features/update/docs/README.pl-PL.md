@@ -2,7 +2,7 @@
 
 [English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · [Italiano](README.it-IT.md) · **Polski** · [Русский](README.ru-RU.md) · [한국어](README.ko-KR.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-Proponuje nowsze wydanie na pełnoekranowej stronie, instaluje je i pokazuje, jak poszło. Sprawdzanie, pobieranie i podmiana plików są w `src/shared/update/`; jak to wszystko działa, opisuje [docs/UPDATING.md](../../../../docs/UPDATING.md).
+Proponuje nowsze wydanie na pełnoekranowej stronie, instaluje je i pokazuje, jak poszło. Sprawdzanie, pobieranie i podmiana plików są w `src/shared/update/`; jak to wszystko działa, opisuje [docs/UPDATING.md](../../../../docs/translations/pl-PL/UPDATING.md).
 
 ## Kiedy się pojawia
 
