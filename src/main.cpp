@@ -15,7 +15,7 @@
 #include "shared/window.h"
 
 namespace {
-// A nightly says which one it is in the log (build.bat defines both names when VP_NIGHTLY is set).
+// A nightly says which one it is in the log ("build.bat nightly" defines both names).
 #ifdef VP_NIGHTLY
 #define VP_TEXT2(x) #x
 #define VP_TEXT(x) VP_TEXT2(x)
