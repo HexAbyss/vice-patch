@@ -1,5 +1,7 @@
 # exit-game
 
+**English** · [Português (Brasil)](docs/README.pt-BR.md) · [Português (Portugal)](docs/README.pt-PT.md) · [Español (España)](docs/README.es-ES.md) · [Español (México)](docs/README.es-MX.md) · [Français](docs/README.fr-FR.md) · [Deutsch](docs/README.de-DE.md) · [Italiano](docs/README.it-IT.md) · [Polski](docs/README.pl-PL.md) · [Русский](docs/README.ru-RU.md) · [한국어](docs/README.ko-KR.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md)
+
 Adds two rows to the pause menu, "Mods" and "Exit game" (in that order), and, before closing, a question in the style of the game's own save and load questions (a dark panel at the bottom of the screen with a heading, a pink rule, a line of text and the yes and no prompts). Everything is in the game's language.
 
 - The two rows are rows of the game's own pause list: the game builds them with its own code, so they move, highlight and slide in like the others, with the pad, the keyboard and the mouse. They go at the end of the list, after the rows other mods put next to Settings. Confirm, or click, on Exit game to open the question; on Mods it opens the Mods page (`features/mods-menu`), which has the screen and the input until it is closed.

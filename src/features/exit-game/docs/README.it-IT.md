@@ -1,0 +1,23 @@
+# exit-game
+
+[English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · **Italiano** · [Polski](README.pl-PL.md) · [Русский](README.ru-RU.md) · [한국어](README.ko-KR.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
+
+Aggiunge due righe al menu di pausa, "Mods" ed "Esci dal gioco" (in quest'ordine), e, prima di chiudere, una domanda nello stile delle domande di salvataggio e caricamento del gioco (un pannello scuro in fondo allo schermo con un titolo, una riga rosa, una riga di testo e i comandi sì e no). Tutto è nella lingua del gioco.
+
+- Le due righe sono righe della lista di pausa del gioco: il gioco le costruisce con il proprio codice, quindi si muovono, si evidenziano ed entrano scorrendo come le altre, con controller, tastiera e mouse. Stanno in fondo alla lista, dopo le righe che altri mod mettono vicino a Impostazioni. Confermare, o fare clic, su Esci dal gioco apre la domanda; su Mods apre la pagina Mods (`features/mods-menu`), che tiene lo schermo e i comandi finché non viene chiusa.
+- Ogni riga è una copia della riga Impostazioni, fatta mentre il gioco legge la descrizione della lista (`shared/pausehook.cpp`). La copia riceve un nome che nessun'altra riga della lista ha, perché il gioco trova il focus di una riga dal suo nome, e un'etichetta propria, cioè un hash che il gioco cerca nelle sue tabelle di testo; un hook su quella ricerca risponde a questi hash con il testo nella lingua del gioco (`shared/texthook.cpp`), e le icone Esci e Gioco sono quelle del gioco. Le righe si distinguono dalle altre per quell'etichetta, non per la posizione nella lista, quindi restano corrette quando altri mod aggiungono righe proprie ovunque. Un hook sullo smistatore dei comandi del gioco nota la conferma premuta su una di queste righe e non la fa arrivare al gioco. [PAUSE-MENU-ROWS.md](../../../../docs/PAUSE-MENU-ROWS.md) spiega il metodo agli altri mod.
+- Se la versione del gioco non è quella da cui sono stati presi gli indirizzi, o un hook fallisce, nel gioco non viene cambiato nulla e le due righe vengono disegnate sopra da una finestra trasparente (`overlay.cpp`), come prima: la riga del gioco viene allora disegnata come non selezionata mentre la nostra è selezionata (`shared/pausemenu.cpp`). Il log dice quale delle due è in uso (`exit-game: the pause rows are ...`).
+- Sì: croce sul controller / A di Xbox, Invio o un clic sul comando. Invia `WM_CLOSE` alla finestra del gioco e, se il processo è ancora vivo 10 secondi dopo, lo termina.
+- No: cerchio sul controller / B di Xbox, Esc o Backspace, o un clic sul comando.
+- I comandi mostrano i tasti, i simboli PlayStation o le lettere Xbox, secondo l'ultimo dispositivo usato (`shared/devices.cpp`). Con un controller in uso il puntatore non compare sopra la domanda.
+- La lingua arriva da `shared/gamelang.cpp`, che legge il testo del menu di pausa del gioco una volta a ogni apertura del menu. Se non trova niente usa la lingua di sistema.
+- La riga selezionata viene letta dalla memoria del gioco (`pausemenu::selectedRow()`), quindi è corretta qualunque cosa abbia spostato la selezione, e l'etichetta della riga dice se è una di queste due.
+- Gli hook si accodano a quelli che altri mod hanno già messo sulle stesse funzioni e non si rompono quando più mod installano i loro nello stesso istante (`shared/hook.cpp`).
+
+Mentre la domanda è a schermo il gioco non riceve input da controller o tastiera (`shared/inputblock.cpp`), quindi rispondere non preme anche indietro o conferma nel menu di pausa. Un pulsante tenuto premuto durante la risposta resta nascosto finché non viene rilasciato.
+
+Se il ciclo della patch si ferma per un quarto di secondo, l'input nascosto viene restituito al gioco da solo (`inputblock::heartbeat()`), e un tick che dura più di 100 ms viene registrato.
+
+Limiti: se la tabella di input non viene trovata in questo launcher, il log lo dice, e anche il gioco vede la risposta. L'occultamento funziona su ogni percorso con cui un pulsante raggiunge il gioco: la tabella dei controller del launcher, SDL, XInput (compreso un controller virtuale di Steam), la tabella della tastiera, i messaggi di finestra e raw input e la lettura dei tasti, come descrive `shared/inputblock.cpp`.
+
+File: `exit_game.cpp` (il comportamento), `overlay.cpp` (il disegno, per il ripiego), `strings.cpp` (il testo; le traduzioni sono di questo progetto, non del gioco, a parte i nomi delle voci in portoghese e inglese controllati sul gioco).
