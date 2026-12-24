@@ -1,5 +1,7 @@
 # Updating
 
+**English** · [Português (Brasil)](translations/pt-BR/UPDATING.md) · [Português (Portugal)](translations/pt-PT/UPDATING.md) · [Español (España)](translations/es-ES/UPDATING.md) · [Español (México)](translations/es-MX/UPDATING.md) · [Français](translations/fr-FR/UPDATING.md) · [Deutsch](translations/de-DE/UPDATING.md) · [Italiano](translations/it-IT/UPDATING.md) · [Polski](translations/pl-PL/UPDATING.md) · [Русский](translations/ru-RU/UPDATING.md) · [한국어](translations/ko-KR/UPDATING.md) · [简体中文](translations/zh-CN/UPDATING.md) · [繁體中文](translations/zh-TW/UPDATING.md)
+
 From the version after 0.1.0-alpha on, the DLL can update itself from inside the game. It asks first and never restarts the game.
 
 ## What you see

@@ -2,7 +2,7 @@
 
 [English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · [Italiano](README.it-IT.md) · [Polski](README.pl-PL.md) · [Русский](README.ru-RU.md) · **한국어** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-새 버전을 전체 화면 페이지에서 제안하고, 설치하고, 결과를 보여 줍니다. 확인, 다운로드, 파일 교체는 `src/shared/update/`에 있으며, 전체 동작은 [docs/UPDATING.md](../../../../docs/UPDATING.md)에 설명되어 있습니다.
+새 버전을 전체 화면 페이지에서 제안하고, 설치하고, 결과를 보여 줍니다. 확인, 다운로드, 파일 교체는 `src/shared/update/`에 있으며, 전체 동작은 [docs/UPDATING.md](../../../../docs/translations/ko-KR/UPDATING.md)에 설명되어 있습니다.
 
 ## 언제 나타나는가
 

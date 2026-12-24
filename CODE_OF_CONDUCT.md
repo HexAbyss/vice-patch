@@ -1,5 +1,7 @@
 # Code of Conduct
 
+**English** · [Português (Brasil)](docs/translations/pt-BR/CODE_OF_CONDUCT.md) · [Português (Portugal)](docs/translations/pt-PT/CODE_OF_CONDUCT.md) · [Español (España)](docs/translations/es-ES/CODE_OF_CONDUCT.md) · [Español (México)](docs/translations/es-MX/CODE_OF_CONDUCT.md) · [Français](docs/translations/fr-FR/CODE_OF_CONDUCT.md) · [Deutsch](docs/translations/de-DE/CODE_OF_CONDUCT.md) · [Italiano](docs/translations/it-IT/CODE_OF_CONDUCT.md) · [Polski](docs/translations/pl-PL/CODE_OF_CONDUCT.md) · [Русский](docs/translations/ru-RU/CODE_OF_CONDUCT.md) · [한국어](docs/translations/ko-KR/CODE_OF_CONDUCT.md) · [简体中文](docs/translations/zh-CN/CODE_OF_CONDUCT.md) · [繁體中文](docs/translations/zh-TW/CODE_OF_CONDUCT.md)
+
 Be decent to the people you talk to here. This covers issues, pull requests, discussions and anywhere else the project is represented.
 
 ## What we expect

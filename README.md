@@ -4,7 +4,7 @@ Fixes and small additions, in one DLL. Think of it as an unofficial patch: each 
 
 ![Vice Patch](art/vice-patch-banner.png)
 
-**English** · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Português (Portugal)](docs/readme/README.pt-PT.md) · [Español (España)](docs/readme/README.es-ES.md) · [Español (México)](docs/readme/README.es-MX.md) · [Français](docs/readme/README.fr-FR.md) · [Deutsch](docs/readme/README.de-DE.md) · [Italiano](docs/readme/README.it-IT.md) · [Polski](docs/readme/README.pl-PL.md) · [Русский](docs/readme/README.ru-RU.md) · [한국어](docs/readme/README.ko-KR.md) · [简体中文](docs/readme/README.zh-CN.md) · [繁體中文](docs/readme/README.zh-TW.md)
+**English** · [Português (Brasil)](docs/translations/pt-BR/README.md) · [Português (Portugal)](docs/translations/pt-PT/README.md) · [Español (España)](docs/translations/es-ES/README.md) · [Español (México)](docs/translations/es-MX/README.md) · [Français](docs/translations/fr-FR/README.md) · [Deutsch](docs/translations/de-DE/README.md) · [Italiano](docs/translations/it-IT/README.md) · [Polski](docs/translations/pl-PL/README.md) · [Русский](docs/translations/ru-RU/README.md) · [한국어](docs/translations/ko-KR/README.md) · [简体中文](docs/translations/zh-CN/README.md) · [繁體中文](docs/translations/zh-TW/README.md)
 
 ## Install
 

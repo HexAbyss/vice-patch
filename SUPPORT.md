@@ -1,5 +1,7 @@
 # Support
 
+**English** · [Português (Brasil)](docs/translations/pt-BR/SUPPORT.md) · [Português (Portugal)](docs/translations/pt-PT/SUPPORT.md) · [Español (España)](docs/translations/es-ES/SUPPORT.md) · [Español (México)](docs/translations/es-MX/SUPPORT.md) · [Français](docs/translations/fr-FR/SUPPORT.md) · [Deutsch](docs/translations/de-DE/SUPPORT.md) · [Italiano](docs/translations/it-IT/SUPPORT.md) · [Polski](docs/translations/pl-PL/SUPPORT.md) · [Русский](docs/translations/ru-RU/SUPPORT.md) · [한국어](docs/translations/ko-KR/SUPPORT.md) · [简体中文](docs/translations/zh-CN/SUPPORT.md) · [繁體中文](docs/translations/zh-TW/SUPPORT.md)
+
 ## Something does not work
 
 1. Check that `VicePatch.dll` is in the `mods` folder (in the launcher: **Mods > Open folder**) and that you started the game after copying it.
@@ -12,8 +14,6 @@
 
 Open a [bug report](https://github.com/HexAbyss/vice-patch/issues/new/choose) and attach `VicePatch.log`, your launcher version and your Vice Patch version. Say which other mods you run, and whether the problem still happens with only Vice Patch in the `mods` folder (step 5 above). If you found the mod it does not get along with, name it: that is what lets it be fixed for everyone.
 
-## Where other questions go
+## Other questions
 
-| About | Go to |
-|---|---|
-| What this patch fixes or how it builds | [here](https://github.com/HexAbyss/vice-patch/issues) |
+Questions about what this patch fixes or how it builds go to the [issues](https://github.com/HexAbyss/vice-patch/issues).

@@ -2,7 +2,7 @@
 
 [English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · [Italiano](README.it-IT.md) · [Polski](README.pl-PL.md) · [Русский](README.ru-RU.md) · [한국어](README.ko-KR.md) · [简体中文](README.zh-CN.md) · **繁體中文**
 
-在全螢幕頁面上提供較新的版本，安裝它並顯示結果。檢查、下載與取代檔案的程式碼在 `src/shared/update/` 中；整體運作方式見 [docs/UPDATING.md](../../../../docs/UPDATING.md)。
+在全螢幕頁面上提供較新的版本，安裝它並顯示結果。檢查、下載與取代檔案的程式碼在 `src/shared/update/` 中；整體運作方式見 [docs/UPDATING.md](../../../../docs/translations/zh-TW/UPDATING.md)。
 
 ## 何時出現
 

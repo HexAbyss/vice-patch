@@ -1,5 +1,7 @@
 # Features
 
+**English** · [Português (Brasil)](translations/pt-BR/FEATURES.md) · [Português (Portugal)](translations/pt-PT/FEATURES.md) · [Español (España)](translations/es-ES/FEATURES.md) · [Español (México)](translations/es-MX/FEATURES.md) · [Français](translations/fr-FR/FEATURES.md) · [Deutsch](translations/de-DE/FEATURES.md) · [Italiano](translations/it-IT/FEATURES.md) · [Polski](translations/pl-PL/FEATURES.md) · [Русский](translations/ru-RU/FEATURES.md) · [한국어](translations/ko-KR/FEATURES.md) · [简体中文](translations/zh-CN/FEATURES.md) · [繁體中文](translations/zh-TW/FEATURES.md)
+
 Everything Vice Patch does, one section per feature. Each feature also has a README in its folder under `src/features/` with the details of how it works.
 
 | Feature | What it does |
@@ -14,9 +16,9 @@ The game's language is read from its own pause-menu text, so the Exit game row a
 
 ## Exit game
 
-The pause menu has no way to leave the game. This adds a row after Settings.
+The pause menu has no way to leave the game. This adds a row at the end of the list, after Mods.
 
-- Select it by going down from Settings or up from Map, with the D-pad, the stick or the arrow keys. A click works too.
+- Select it by going down from Mods or up from Map, with the D-pad, the stick or the arrow keys. A click works too.
 - The game's own highlight leaves the row it was on, so only one row looks selected.
 - Confirming opens a question in the style of the game's save and load questions. Yes closes the game window the way its close button does; No goes back to the menu.
 - The prompts show Xbox letters, PlayStation shapes or keys, depending on what you used last.

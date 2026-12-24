@@ -2,7 +2,7 @@
 
 [English](../README.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Español (España)](README.es-ES.md) · [Español (México)](README.es-MX.md) · [Français](README.fr-FR.md) · [Deutsch](README.de-DE.md) · [Italiano](README.it-IT.md) · [Polski](README.pl-PL.md) · **Русский** · [한국어](README.ko-KR.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-Предлагает новую версию на странице во весь экран, устанавливает её и показывает, что получилось. Проверка, загрузка и замена файлов находятся в `src/shared/update/`; как всё устроено, описано в [docs/UPDATING.md](../../../../docs/UPDATING.md).
+Предлагает новую версию на странице во весь экран, устанавливает её и показывает, что получилось. Проверка, загрузка и замена файлов находятся в `src/shared/update/`; как всё устроено, описано в [docs/UPDATING.md](../../../../docs/translations/ru-RU/UPDATING.md).
 
 ## Когда она появляется
 
