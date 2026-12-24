@@ -31,6 +31,9 @@ constexpr uint8_t kPrologue[] = {
     0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x56,0x57,0x55,0x53,
     0x48,0x81,0xEC,0xD8,0x04,0x00,0x00
 };
+// The shared hook takes at most 16 bytes, cut at an instruction boundary: the twelve bytes of pushes, which need no fixing up when replayed.
+constexpr size_t kStolen = 12;
+static_assert(kStolen <= sizeof kPrologue);
 enum class Phase { Idle, Pending, Calling, Submitted, Fault };
 std::atomic<Phase> phase{Phase::Idle};
 std::atomic<ULONGLONG> deadline{0};
@@ -173,7 +176,7 @@ bool setup() {
     }
     // Publish the trampoline before installing the hook; the detour can run immediately.
     // hook::install writes its output before patching the target.
-    if (!hook::install(target, kPrologue, sizeof kPrologue,
+    if (!hook::install(target, kPrologue, kStolen,
                        reinterpret_cast<void*>(&interpreterTick), reinterpret_cast<void**>(&original))) {
         log("standalone-save: interpreter hook could not be installed");
         return false;
