@@ -41,7 +41,7 @@
 
 ## 发布版本（维护者）
 
-只需一次：`powershell -File scripts\sign-update.ps1 -NewKey`。它把私钥保存到 `%USERPROFILE%\.hexabyss\update-key.json`，并打印用于 `src/features/update/config.h` 的公钥。请备份私钥，并且不要放入任何仓库。如果丢失，已安装的副本将永远无法再更新，因为它们只信任旧的公钥。
+只需一次：`powershell -File scripts\sign-update.ps1 -NewKey`。它把私钥保存到 `%USERPROFILE%\update-key.json`（若设置了 `UPDATE_KEY_FILE`，则保存到它指定的文件），并打印用于 `src/features/update/config.h` 的公钥。请备份私钥，并且不要放入任何仓库。如果丢失，已安装的副本将永远无法再更新，因为它们只信任旧的公钥。
 
 每次发布：
 

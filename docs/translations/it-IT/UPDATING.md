@@ -41,7 +41,7 @@ I mod che includono questo modulo si trovano tra loro nel gioco tramite un blocc
 
 ## Pubblicare una release (manutentori)
 
-Una sola volta: `powershell -File scripts\sign-update.ps1 -NewKey`. Salva la chiave privata in `%USERPROFILE%\.hexabyss\update-key.json` e stampa la chiave pubblica per `src/features/update/config.h`. Fai un backup della chiave privata e tienila fuori da ogni repository. Se si perde, le copie installate non potranno più essere aggiornate, perché si fidano solo della vecchia chiave pubblica.
+Una sola volta: `powershell -File scripts\sign-update.ps1 -NewKey`. Salva la chiave privata in `%USERPROFILE%\update-key.json` (o nel file indicato in `UPDATE_KEY_FILE`, se è impostata) e stampa la chiave pubblica per `src/features/update/config.h`. Fai un backup della chiave privata e tienila fuori da ogni repository. Se si perde, le copie installate non potranno più essere aggiornate, perché si fidano solo della vecchia chiave pubblica.
 
 Per ogni release:
 

@@ -41,7 +41,7 @@ Mods mit diesem Modul finden sich im Spiel über einen benannten Speicherblock (
 
 ## Ein Release veröffentlichen (Betreuer)
 
-Einmalig: `powershell -File scripts\sign-update.ps1 -NewKey`. Das speichert den privaten Schlüssel in `%USERPROFILE%\.hexabyss\update-key.json` und gibt den öffentlichen Schlüssel für `src/features/update/config.h` aus. Sichere den privaten Schlüssel und halte ihn aus jedem Repository heraus. Geht er verloren, können installierte Kopien nie wieder aktualisiert werden, weil sie nur dem alten öffentlichen Schlüssel vertrauen.
+Einmalig: `powershell -File scripts\sign-update.ps1 -NewKey`. Das speichert den privaten Schlüssel in `%USERPROFILE%\update-key.json` (oder in die Datei, die `UPDATE_KEY_FILE` nennt, wenn gesetzt) und gibt den öffentlichen Schlüssel für `src/features/update/config.h` aus. Sichere den privaten Schlüssel und halte ihn aus jedem Repository heraus. Geht er verloren, können installierte Kopien nie wieder aktualisiert werden, weil sie nur dem alten öffentlichen Schlüssel vertrauen.
 
 Für jedes Release:
 

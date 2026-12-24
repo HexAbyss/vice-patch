@@ -41,7 +41,7 @@
 
 ## 發布版本（維護者）
 
-只需一次：`powershell -File scripts\sign-update.ps1 -NewKey`。它把私密金鑰保存到 `%USERPROFILE%\.hexabyss\update-key.json`，並印出用於 `src/features/update/config.h` 的公開金鑰。請備份私密金鑰，且不要放入任何儲存庫。如果遺失，已安裝的複本將永遠無法再更新，因為它們只信任舊的公開金鑰。
+只需一次：`powershell -File scripts\sign-update.ps1 -NewKey`。它把私密金鑰保存到 `%USERPROFILE%\update-key.json`（若設定了 `UPDATE_KEY_FILE`，則儲存到它指定的檔案），並印出用於 `src/features/update/config.h` 的公開金鑰。請備份私密金鑰，且不要放入任何儲存庫。如果遺失，已安裝的複本將永遠無法再更新，因為它們只信任舊的公開金鑰。
 
 每次發布：
 

@@ -41,7 +41,7 @@ Mody z tym modułem znajdują się nawzajem w grze przez nazwany blok pamięci (
 
 ## Wydawanie (opiekunowie)
 
-Jednorazowo: `powershell -File scripts\sign-update.ps1 -NewKey`. Zapisuje klucz prywatny w `%USERPROFILE%\.hexabyss\update-key.json` i wypisuje klucz publiczny do `src/features/update/config.h`. Zrób kopię zapasową klucza prywatnego i trzymaj go poza wszystkimi repozytoriami. Jeśli zginie, zainstalowanych kopii nigdy już nie da się zaktualizować, bo ufają tylko staremu kluczowi publicznemu.
+Jednorazowo: `powershell -File scripts\sign-update.ps1 -NewKey`. Zapisuje klucz prywatny w `%USERPROFILE%\update-key.json` (albo w pliku wskazanym w `UPDATE_KEY_FILE`, jeśli jest ustawiona) i wypisuje klucz publiczny do `src/features/update/config.h`. Zrób kopię zapasową klucza prywatnego i trzymaj go poza wszystkimi repozytoriami. Jeśli zginie, zainstalowanych kopii nigdy już nie da się zaktualizować, bo ufają tylko staremu kluczowi publicznemu.
 
 Dla każdego wydania:
 

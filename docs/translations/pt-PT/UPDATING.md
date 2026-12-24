@@ -41,7 +41,7 @@ Os mods que trazem este módulo encontram-se dentro do jogo através de um bloco
 
 ## Publicar um release (responsáveis)
 
-Uma única vez: `powershell -File scripts\sign-update.ps1 -NewKey`. Guarda a chave privada em `%USERPROFILE%\.hexabyss\update-key.json` e imprime a chave pública para `src/features/update/config.h`. Faça uma cópia de segurança da chave privada e mantenha-a fora de qualquer repositório. Se se perder, as cópias instaladas nunca mais podem ser atualizadas, porque só confiam na chave pública antiga.
+Uma única vez: `powershell -File scripts\sign-update.ps1 -NewKey`. Guarda a chave privada em `%USERPROFILE%\update-key.json` (ou no ficheiro indicado em `UPDATE_KEY_FILE`, se estiver definida) e imprime a chave pública para `src/features/update/config.h`. Faça uma cópia de segurança da chave privada e mantenha-a fora de qualquer repositório. Se se perder, as cópias instaladas nunca mais podem ser atualizadas, porque só confiam na chave pública antiga.
 
 Para cada release:
 
