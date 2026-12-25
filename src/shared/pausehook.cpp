@@ -284,8 +284,23 @@ bool isRow(void* node) { return node && rd<uintptr_t>(node, 0) == g_base + kRowV
 // The label that tells our row `i` apart: the one given to it here, or the extender's.
 uint32_t labelOf(int i) { return extenderrows::taken() ? texthook::extenderHash(i) : g_rows[i].label; }
 
-// The rows are the extender's: they get our icons (from the second opening on, their labels are known by then). When the list
-// came without them, they are given back and ours are copied into the next one.
+// Looks up the texts under `node`, so the extender's words are matched to their labels before the menu first draws them.
+void resolveLabels(void* node, int depth) {
+    if (!node || depth > 8) return;
+    uintptr_t vt = rd<uintptr_t>(node, 0);
+    if (vt == g_base + kTextVt || vt == g_base + kTextDerivedVt) {
+        texthook::resolve(rd<uint32_t>(node, kLabelOffset));
+        return;
+    }
+    if (!holdsChildren(node)) return;
+    uint32_t count = rd<uint32_t>(node, kChildCount);
+    void* const* children = rd<void* const*>(node, kChildArray);
+    if (!children || count == 0 || count > 512) return;
+    for (uint32_t i = 0; i < count; i++) resolveLabels(children[i], depth + 1);
+}
+
+// The rows are the extender's: they get our icons. When the list came without them, they are given back and ours are copied
+// into the next one.
 void adopt(void* list) {
     __try {
         uint32_t count = rd<uint32_t>(list, kChildCount);
@@ -294,6 +309,7 @@ void adopt(void* list) {
         for (uint32_t i = 0; i < count; i++) {
             if (!isRow(children[i])) continue;
             rows++;
+            resolveLabels(children[i], 0);
             for (int r = 0; r < g_rowCount; r++) {
                 const Row& want = g_rows[r];
                 if (labelOf(r) && hasLabel(children[i], labelOf(r), 0) && want.icon > 0 &&

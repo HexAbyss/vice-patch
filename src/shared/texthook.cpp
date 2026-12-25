@@ -53,7 +53,7 @@ const char* wordsOf(void* entry) {
     return text;
 }
 
-// A script extender's labels are hashes of this range. Ours among them are told by their words, as the menu draws them.
+// A script extender's labels are hashes of this range. Ours among them are told by their words, when they are looked up.
 constexpr uint32_t kExtenderFirst = 0x4C415251, kExtenderCount = 256;
 std::atomic<uint32_t> g_extender[2];
 
@@ -129,6 +129,12 @@ uint32_t hash(int slot) { return kFirst + slot; }
 const char* text(int slot) { return slot >= 0 && slot < kSlots ? g_slots[slot].text.load(std::memory_order_acquire) : nullptr; }
 
 uint32_t extenderHash(int slot) { return slot >= 0 && slot < 2 ? g_extender[slot].load() : 0; }
+
+void resolve(uint32_t hash) {
+    if (!g_installed || hash - kExtenderFirst >= kExtenderCount) return;
+    uint64_t table = 0, found = 0;
+    detour(&table, hash, 0, &found);   // the lookup the menu makes when it draws the label
+}
 
 void set(int slot, const wchar_t* text) {
     if (slot < 0 || slot >= kSlots || !text) return;
