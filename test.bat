@@ -19,13 +19,25 @@ if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\hook_test.exe" tests\hook_test.cpp src\shared\hook.cpp src\shared\log.cpp
 if errorlevel 1 exit /b 1
 build\test\hook_test.exe
-cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\pausehook_test.exe" tests\pausehook_test.cpp src\shared\hook.cpp src\shared\game.cpp src\shared\log.cpp
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\pausehook_test.exe" tests\pausehook_test.cpp src\shared\hook.cpp src\shared\game.cpp src\shared\log.cpp src\shared\extenderrows.cpp
 if errorlevel 1 exit /b 1
 build\test\pausehook_test.exe
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\extenderrows_test.exe" tests\extenderrows_test.cpp src\shared\extenderrows.cpp src\shared\log.cpp
+if errorlevel 1 exit /b 1
+build\test\extenderrows_test.exe
+if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\image_test.exe" tests\image_test.cpp src\shared\log.cpp
+if errorlevel 1 exit /b 1
+build\test\image_test.exe
+if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\close_test.exe" tests\close_test.cpp src\shared\window.cpp user32.lib
+if errorlevel 1 exit /b 1
+build\test\close_test.exe
+if errorlevel 1 exit /b 1
 mkdir build\test\ex build\test\mm build\test\up 2>nul
 cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\ex\\" /c src\features\exit-game\strings.cpp
 cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\mm\\" /c src\features\mods-menu\strings.cpp
 cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\up\\" /c src\features\update\strings.cpp
-cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\text_test.exe" tests\text_test.cpp build\test\ex\strings.obj build\test\mm\strings.obj build\test\up\strings.obj src\shared\gamelang.cpp src\shared\settings.cpp src\shared\game.cpp src\shared\log.cpp
+cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\text_test.exe" tests\text_test.cpp build\test\ex\strings.obj build\test\mm\strings.obj build\test\up\strings.obj src\shared\gamelang.cpp src\shared\settings.cpp src\shared\inifile.cpp src\shared\game.cpp src\shared\log.cpp
 if errorlevel 1 exit /b 1
 build\test\text_test.exe

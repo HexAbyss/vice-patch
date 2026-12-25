@@ -14,13 +14,13 @@
 #include "shared/settings.h"
 #include "shared/ui.h"
 #include "shared/update/update.h"
+#include "shared/window.h"
 #include "strings.h"
 
 namespace vp::update_feature {
 namespace {
 constexpr ULONGLONG kAskGuardMs = 1500, kResultGuardMs = 600;   // a page is not answered by keys pressed as it appears
 constexpr ULONGLONG kGiveUpMs = 15000;       // the second block of the startup does not wait longer than this for a check that has not answered
-constexpr ULONGLONG kForceMs = 10000;       // the game is ended if it has not closed this long after "close game"
 
 enum class Step { Idle, Asking, Installing, Result, Done };
 Step g_step;
@@ -28,7 +28,6 @@ int g_sel;
 double g_scroll;        // how far the selected mod's notes are scrolled (1080p units)
 bool g_holding;          // the game's input is hidden for the page
 ULONGLONG g_answerAt;    // answers count from this moment on
-ULONGLONG g_closeAt;
 update::Mod g_mod;
 ui::Keys g_was;
 ULONGLONG g_startedAt;
@@ -136,10 +135,6 @@ bool busy() {
 }
 
 void tick(const Context& c) {
-    if (g_closeAt && c.now > g_closeAt) {
-        log("update: the game did not close, ending the process");
-        ExitProcess(0);
-    }
     if (!update::isLeader()) return;
     ui::Keys k = ui::readKeys(), was = g_was;
     g_was = k;
@@ -220,8 +215,7 @@ void tick(const Context& c) {
         }
         if (yes && any) {
             log("update: closing the game after the update");
-            PostMessageW(c.window, WM_CLOSE, 0, 0);
-            g_closeAt = c.now + kForceMs;
+            closeGame(c.window, c.now);
             enter(Step::Done, c.now);
         } else if (no || yes) enter(Step::Done, c.now);
         break;

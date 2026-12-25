@@ -14,13 +14,15 @@
 #include <atomic>
 #include <cstring>
 #include <string>
+#include "extenderrows.h"
 #include "game.h"
 #include "hook.h"
 #include "log.h"
+#include "texthook.h"
 
 namespace vp::pausehook {
 namespace {
-// One game build: the one Vodka runs. The bytes are checked before anything is written.
+// One game build: the supported one. The bytes are checked before anything is written.
 constexpr uintptr_t kParse = 0x4062610, kAttach = 0x57E5AB0, kIsPanel = 0x593240, kAttr = 0x44FDF0;
 constexpr uintptr_t kCopy = 0x40786E0, kInsert = 0x4FB59E0, kRoute = 0x22BEE30;   // copy a source element, link it after another; route a command
 constexpr uintptr_t kRowVt = 0x6310470, kTextVt = 0x61A2C90, kTextDerivedVt = 0x61A38E0;
@@ -33,7 +35,6 @@ constexpr uintptr_t kIconVt = 0x619DBA0;
 constexpr uint64_t kPauseIconSet = 0xF12C8D5E71C5119Bull;   // the texture set of the pause menu's icons
 constexpr uint32_t kHighlightLatch = 0x2000;
 constexpr int kAttaches = 20;   // attaches searched after the source is met: the one that carries the list is not always the first
-constexpr uint32_t kViseLabelOffset = 0x4C415150u;   // a VISE pause row's text label is its entry handle id plus this
 
 const uint8_t kParseBytes[] = {0x55, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0xA8, 0, 0, 0};
 const uint8_t kAttachBytes[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x80, 0xB9, 0x7E, 0x01, 0, 0, 0};
@@ -69,8 +70,6 @@ Row g_rows[4];
 int g_rowCount;
 bool (*g_accept)();
 std::atomic<bool> g_rowsOn{false};
-std::atomic<bool> g_vise{false};   // the rows come from VISE pause_menu entries: nothing is added
-uint32_t g_viseIds[2];             // the shim's entry handle ids; a row's text label is id + kViseLabelOffset
 void* g_done[4];   // the sources that got their rows: the parser reads each twice (a sizing pass and a fill pass)
 int g_doneAt;
 uintptr_t g_base;
@@ -229,93 +228,22 @@ void addRowsTo(void* element) {
     }
 }
 
+// With a script extender loaded the two rows are asked from it, before it reads this list, and none is copied here.
+bool fromExtender(void* element) {
+    for (void* done : g_done) if (done == element) return false;   // it has our copies already
+    __try { return g_rowCount == 2 && extenderrows::take(texthook::text(0), texthook::text(1)); }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        log("pausehook: asking the extender for the rows faulted, ours are added");
+        return false;
+    }
+}
+
 void parseDetour(void* parser, void* element, void* destination) {
     if (g_ok && element && isListSource(element)) {
         g_looking = kAttaches;
-        if (g_rowsOn) addRowsTo(element);
+        if (g_rowsOn && !fromExtender(element)) addRowsTo(element);
     }
     g_parse(parser, element, destination);
-}
-
-struct IconSets { uint64_t set[16]; int count[16]; int n; };
-
-void gatherIcons(void* node, IconSets& s, int depth) {
-    if (!node || depth > 8 || s.n >= 16) return;
-    if (rd<uintptr_t>(node, 0) == g_base + kIconVt) {
-        uint64_t set = rd<uint64_t>(node, kTextureSetOffset);
-        for (int i = 0; i < s.n; i++)
-            if (s.set[i] == set) { s.count[i]++; return; }
-        s.set[s.n] = set;
-        s.count[s.n] = 1;
-        s.n++;
-        return;
-    }
-    if (!holdsChildren(node)) return;
-    uint32_t count = rd<uint32_t>(node, kChildCount);
-    void* const* children = rd<void* const*>(node, kChildArray);
-    if (!children || count == 0 || count > 512) return;
-    for (uint32_t i = 0; i < count; i++) gatherIcons(children[i], s, depth + 1);
-}
-
-// A VISE row's picture is the icon widgets of the set that appears twice or more; anything rarer is decoration.
-uint64_t rowIconSet(void* row) {
-    IconSets s{};
-    gatherIcons(row, s, 0);
-    for (int i = 0; i < s.n; i++)
-        if (s.count[i] >= 2) return s.set[i];
-    return 0;
-}
-
-// Reicon a VISE row: widgets of the pause menu's set swap the Settings pair for ours; widgets of a foreign set (another
-// mod's source rewrite already put its picture on the row) get the game's set and our pair, plain first, selected second.
-void reiconVise(void* node, const IconPair& to, uint64_t foreign, int& alt, int depth) {
-    if (!node || depth > 8) return;
-    if (rd<uintptr_t>(node, 0) == g_base + kIconVt) {
-        uint64_t* set = reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(node) + kTextureSetOffset);
-        uint32_t* hash = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(node) + kTextureHashOffset);
-        if (*set == kPauseIconSet) {
-            if (*hash == kFromSettings.plain) *hash = to.plain;
-            else if (*hash == kFromSettings.selected) *hash = to.selected;
-        } else if (foreign && *set == foreign) {
-            *set = kPauseIconSet;
-            *hash = (alt++ % 2 == 0) ? to.plain : to.selected;
-        }
-        return;
-    }
-    if (!holdsChildren(node)) return;
-    uint32_t count = rd<uint32_t>(node, kChildCount);
-    void* const* children = rd<void* const*>(node, kChildArray);
-    if (!children || count == 0 || count > 512) return;
-    for (uint32_t i = 0; i < count; i++) reiconVise(children[i], to, foreign, alt, depth + 1);
-}
-
-bool isRow(void* node);
-
-// The rows VISE built for the shim's entries get the game's icons: VISE clones the Settings row for every pause entry,
-// icon pair included, and has no way to ask for another. A row is ours when a text widget under it carries the label of
-// the entry the shim registered (the entry's handle id plus kViseLabelOffset).
-void viseCustomize(void* list) {
-    __try {
-        uint32_t count = rd<uint32_t>(list, kChildCount);
-        void* const* children = rd<void* const*>(list, kChildArray);
-        for (uint32_t i = 0; i < count && i < 16; i++) {
-            void* row = children[i];
-            if (!isRow(row)) continue;
-            for (int r = 0; r < 2; r++) {
-                uint32_t want = g_viseIds[r] + kViseLabelOffset;
-                if (!want || !hasLabel(row, want, 0)) continue;
-                uint64_t set = rowIconSet(row);
-                uint64_t foreign = set && set != kPauseIconSet ? set : 0;
-                int alt = 0;
-                reiconVise(row, kIcon[r + 1], foreign, alt, 0);
-                InterlockedAnd(reinterpret_cast<volatile LONG*>(static_cast<uint8_t*>(row) + kStyleFlags), ~static_cast<LONG>(kHighlightLatch));
-                log("pausehook: vise row %u (entry %u) got the %s icon%s", i, g_viseIds[r], r ? "Quit" : "Game",
-                    foreign ? ", over a foreign picture" : "");
-            }
-        }
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        log("pausehook: giving the VISE rows their icons faulted");
-    }
 }
 
 // Every label in a copied row shows our text instead of "Settings"; a label forgets the text it had resolved, so it asks for ours.
@@ -352,6 +280,51 @@ void reicon(void* node, const IconPair& to, int depth) {
 }
 
 bool isRow(void* node) { return node && rd<uintptr_t>(node, 0) == g_base + kRowVt; }
+
+// The label that tells our row `i` apart: the one given to it here, or the extender's.
+uint32_t labelOf(int i) { return extenderrows::taken() ? texthook::extenderHash(i) : g_rows[i].label; }
+
+// Looks up the texts under `node`, so the extender's words are matched to their labels before the menu first draws them.
+void resolveLabels(void* node, int depth) {
+    if (!node || depth > 8) return;
+    uintptr_t vt = rd<uintptr_t>(node, 0);
+    if (vt == g_base + kTextVt || vt == g_base + kTextDerivedVt) {
+        texthook::resolve(rd<uint32_t>(node, kLabelOffset));
+        return;
+    }
+    if (!holdsChildren(node)) return;
+    uint32_t count = rd<uint32_t>(node, kChildCount);
+    void* const* children = rd<void* const*>(node, kChildArray);
+    if (!children || count == 0 || count > 512) return;
+    for (uint32_t i = 0; i < count; i++) resolveLabels(children[i], depth + 1);
+}
+
+// The rows are the extender's: they get our icons. When the list came without them, they are given back and ours are copied
+// into the next one.
+void adopt(void* list) {
+    __try {
+        uint32_t count = rd<uint32_t>(list, kChildCount);
+        void* const* children = rd<void* const*>(list, kChildArray);
+        int rows = 0;
+        for (uint32_t i = 0; i < count; i++) {
+            if (!isRow(children[i])) continue;
+            rows++;
+            resolveLabels(children[i], 0);
+            for (int r = 0; r < g_rowCount; r++) {
+                const Row& want = g_rows[r];
+                if (labelOf(r) && hasLabel(children[i], labelOf(r), 0) && want.icon > 0 &&
+                    want.icon < static_cast<int>(sizeof kIcon / sizeof kIcon[0]))
+                    reicon(children[i], kIcon[want.icon], 0);
+            }
+        }
+        if (rows < 6 + g_rowCount) {
+            log("pausehook: the extender's rows did not show (%d rows), ours are added from the next opening", rows);
+            extenderrows::drop();
+        } else log("pausehook: %d rows in the list, the extender's among them", rows);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        log("pausehook: setting up the extender's rows faulted");
+    }
+}
 
 // The added rows are the last ones that still show the Settings label: the game's own comes before them, and the rows other mods added
 // have their own text by now. They are found by what they are, not by where they stand, because a mod may put a row anywhere in the
@@ -411,8 +384,10 @@ void attachDetour(void* node, void* root, uint8_t first) {
         } else if (--g_looking == 0) log("pausehook: the pause list was not among the widgets of the attaches after its source");
     }
     g_attach(node, root, first);
-    if (found && g_vise) viseCustomize(found);
-    else if (found && g_rowsOn) customize(found);   // after the hooks of other mods, so a label they put on an added row does not stay
+    if (found && g_rowsOn) {   // after the hooks of other mods, so a label they put on an added row does not stay
+        if (extenderrows::taken()) adopt(found);
+        else customize(found);
+    }
 }
 }  // namespace
 
@@ -461,12 +436,6 @@ bool installed() { return g_installed; }
 
 bool nativeRows() { return g_rowsOn; }
 
-void viseRows(uint32_t modsId, uint32_t exitId) {
-    g_viseIds[0] = modsId;
-    g_viseIds[1] = exitId;
-    g_vise = true;
-}
-
 void refreshLabels() {
     uintptr_t list = g_list;
     if (!list || !g_rowsOn) return;
@@ -487,7 +456,7 @@ int ownRow(int place) {
         void* const* children = rd<void* const*>(reinterpret_cast<void*>(list), kChildArray);
         if (static_cast<uint32_t>(place) >= count || !isRow(children[place])) return -1;
         for (int i = 0; i < g_rowCount; i++)
-            if (hasLabel(children[place], g_rows[i].label, 0)) return i;
+            if (labelOf(i) && hasLabel(children[place], labelOf(i), 0)) return i;
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return -1;
 }

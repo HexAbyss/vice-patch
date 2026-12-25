@@ -14,7 +14,9 @@
 #include "shared/pausehook.h"
 #include "shared/pausemenu.h"
 #include "shared/question.h"
+#include "shared/settings.h"
 #include "shared/texthook.h"
+#include "shared/window.h"
 #include "strings.h"
 
 namespace vp::exit_game {
@@ -22,12 +24,12 @@ namespace {
 // The game's pause menu slides in; our list waits for it to settle. Tune this to the game's animation.
 constexpr ULONGLONG kShowDelayMs = 200;
 constexpr ULONGLONG kHoldMs = 400;   // how long the last seen selection stands while the game's bar moves between rows
-constexpr ULONGLONG kForceMs = 10000;   // the game is ended if it has not closed this long after "yes"
 constexpr ULONGLONG kHookGraceMs = 1500;   // with the pause hooks in, the list is noted while the game builds it; the search waits for that first
 
-ULONGLONG g_openedAt, g_closeAt, g_selSeen;
+ULONGLONG g_openedAt, g_selSeen;
 int g_sel = -1;   // the game's selected row, when last seen
 bool g_dialog;
+bool g_closing;   // "yes" was answered: the game is on its way out
 bool g_asked;   // the language was read for this opening of the menu
 bool g_explained;   // the log said why the list was not on screen, for this opening of the menu
 bool g_searched;    // the fallback search was started for this opening of the menu
@@ -37,6 +39,17 @@ bool g_dimmed;   // the game's selected row is drawn plain, because ours is the 
 int g_focus = -1;   // the game's row the selection came from when one of our rows took it (first or last); -1 when none of ours is selected
 int g_ours = -1;    // which of ours is selected: 0 Mods, 1 Exit
 struct Keys { bool south, east, enter, back, click; int dir; } g_prev;
+
+// The language to show: the game's, once read; before that, the one it showed last time with this launcher language. The rows a
+// script extender is asked for keep the words they are first given, so the first guess counts.
+const wchar_t* language(const Context& c) {
+    static const std::wstring last = settings::gameLanguage(c.locale);
+    static const wchar_t* kept;
+    const wchar_t* read = gamelang::detected();
+    if (!read) return last.empty() ? c.locale.c_str() : last.c_str();
+    if (read != kept) settings::setGameLanguage(c.locale, kept = read);
+    return read;
+}
 
 Keys readKeys() {
     auto key = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
@@ -51,9 +64,6 @@ Keys readKeys() {
 // rows do. When the game's functions are not the expected ones the rows are drawn over the game instead (shared/pausehook.cpp).
 bool g_native, g_nativeTried;
 std::atomic<int> g_activate{-1};   // 0 Mods, 1 Exit: the row Accept was pressed on, read by the loop
-std::atomic<bool> g_viseLinked{false};   // a VISE shim plugin took over the pause rows
-
-bool viseLinked() { return g_viseLinked.load(); }
 
 // Runs on the game's thread for each press of Accept. On one of our rows it is ours, and the game never sees it.
 bool acceptOnOurRow() {
@@ -77,15 +87,8 @@ void nativeTexts(const strings::Text& text) {
 void nativeSetup(const Context& c) {
     if (!game::base()) return;   // the game is not known yet: tried again on the next tick
     g_nativeTried = true;
-    if (viseLinked()) {   // the VISE shim registers the rows itself; ours stay out of the game's list
-        g_native = true;
-        pausehook::install();   // the list is still noted as it is built; the shim's rows get their icons there
-        if (texthook::install()) nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
-        log("exit-game: the pause rows are VISE's");
-        return;
-    }
     if (!pausehook::install() || !texthook::install()) return;
-    nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
+    nativeTexts(strings::get(language(c)));
     const pausehook::Row rows[2] = {{texthook::hash(0), 1}, {texthook::hash(1), 2}};
     g_native = pausehook::addRows(rows, 2);
     if (g_native) pausehook::onAccept(&acceptOnOurRow);
@@ -148,12 +151,12 @@ void leave(bool toGame) {
 // The question is up: its answer closes the game or goes back to the menu. The game sees none of this input meanwhile
 // (shared/inputblock.cpp), so back does not close its pause menu.
 void askTick(const Context& c) {
-    if (g_closeAt) return;
+    if (g_closing) return;
     question::Answer answer = question::poll(c.window, c.device);
     if (answer == question::Answer::Yes) {
         log("exit-game: confirmed, closing the game window");
-        PostMessageW(c.window, WM_CLOSE, 0, 0);
-        g_closeAt = c.now + kForceMs;
+        closeGame(c.window, c.now);
+        g_closing = true;
     } else if (answer == question::Answer::No) {
         g_dialog = false;
         question::close();
@@ -175,7 +178,7 @@ void tickNative(const Context& c) {
     static ULONGLONG retryAt;
     if (!g_asked) { g_asked = true; retryAt = c.now + 1000; gamelang::start(); }
     else if (gamelang::failed() && c.now >= retryAt) { retryAt = c.now + 1000; gamelang::start(); }
-    const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
+    const strings::Text& text = strings::get(language(c));
     int row = g_activate.exchange(-1);
     if (g_dialog) {
         askTick(c);
@@ -188,16 +191,12 @@ void tickNative(const Context& c) {
 
 void tick(const Context& c) {
     gamelang::fromText(texthook::settingsText());   // the game's own word for Settings, as the menu was drawn
-    if (g_closeAt && c.now > g_closeAt) {
-        log("exit-game: the game did not close, ending the process");
-        ExitProcess(0);
-    }
     if (!g_nativeTried) nativeSetup(c);   // once the game is known, long before its pause menu is first built
     if (!g_native) pausehook::install();
     Keys k = readKeys();
     Keys was = g_prev;
     g_prev = k;
-    if (g_native) nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
+    if (g_native) nativeTexts(strings::get(language(c)));
     if (!(c.pauseMenuOpen && c.focused)) {
         if (g_openedAt) reset();
         return;
@@ -233,7 +232,7 @@ void tick(const Context& c) {
     if (shown < kShowDelayMs) return;
     if (!g_asked) { g_asked = true; gamelang::start(); }   // the language is read from the game once per opening of the menu
 
-    const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
+    const strings::Text& text = strings::get(language(c));
     bool pressed = k.dir != was.dir;   // a new direction (an edge)
 
     if (g_focus < 0 && !g_dialog) {
@@ -289,20 +288,6 @@ void tick(const Context& c) {
     if (!g_shownLogged) { g_shownLogged = true; log("exit-game: the row is up %llu ms after the menu opened", shown); }
 }
 }  // namespace
-
-// Called by the VISE shim plugin (plugins/*.asi) once it has registered our pause rows through the host API; the
-// entry handle ids let the row widgets be found for their icons (a row's text label is id + an offset in pausehook).
-extern "C" {
-__declspec(dllexport) void vp_vise_shim_link(uint32_t modsId, uint32_t exitId) {
-    g_viseLinked = true;
-    pausehook::viseRows(modsId, exitId);
-}
-
-// Called by the shim when one of its pause entries is selected: 0 Mods, 1 Exit.
-__declspec(dllexport) void vp_vise_activate(int row) {
-    if (row >= 0 && row <= 1) g_activate = row;
-}
-}  // extern "C"
 
 const Feature feature = {"exit-game", init, tick};
 }  // namespace vp::exit_game

@@ -1,5 +1,7 @@
 # Adding a row to the pause menu
 
+**English** · [Português (Brasil)](translations/pt-BR/PAUSE-MENU-ROWS.md) · [Português (Portugal)](translations/pt-PT/PAUSE-MENU-ROWS.md) · [Español (España)](translations/es-ES/PAUSE-MENU-ROWS.md) · [Español (México)](translations/es-MX/PAUSE-MENU-ROWS.md) · [Français](translations/fr-FR/PAUSE-MENU-ROWS.md) · [Deutsch](translations/de-DE/PAUSE-MENU-ROWS.md) · [Italiano](translations/it-IT/PAUSE-MENU-ROWS.md) · [Polski](translations/pl-PL/PAUSE-MENU-ROWS.md) · [Русский](translations/ru-RU/PAUSE-MENU-ROWS.md) · [한국어](translations/ko-KR/PAUSE-MENU-ROWS.md) · [简体中文](translations/zh-CN/PAUSE-MENU-ROWS.md) · [繁體中文](translations/zh-TW/PAUSE-MENU-ROWS.md)
+
 Any mod can add a row to the game's pause list, and each one is written without knowing the others. The game does not coordinate them, so rows that work alone can break together: a label lands on the wrong row, two rows light up at once, a click opens another mod's screen. Vice Patch adds its own rows (Mods and Exit game) the way this page describes, and they stay right when other mods add rows before or after them. If every mod follows the same rules, mods that never heard of each other stay compatible.
 
 The addresses and offsets of this game build are in [`src/shared/pausehook.cpp`](../src/shared/pausehook.cpp), which is also the working example.

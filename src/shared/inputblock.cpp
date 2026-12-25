@@ -7,7 +7,7 @@
 #include "shared/log.h"
 
 namespace {
-// Vodka's GameInput reading (the object the game gets a pad's or the keyboard's state from) has one table of 25 entries,
+// The launcher's GameInput reading (the object the game gets a pad's or the keyboard's state from) has one table of 25 entries,
 // in the order of Microsoft's public header. The ones used here are:
 constexpr int kKeyCount = 14, kKeyState = 15, kGamepadState = 22;
 struct PadState { uint32_t buttons; float lt, rt, lx, ly, rx, ry; };
@@ -55,7 +55,7 @@ uint32_t __stdcall keyState(void* self, uint32_t n, void* out) {
     uint32_t got = g_keyState(self, n, out);
     bool up = maskUp(), down = maskDown();
     if (!(up || down) || !out) return got;
-    struct Key { uint32_t scan, point; uint8_t vk; bool dead; };   // Vodka's KeyState, 12 bytes
+    struct Key { uint32_t scan, point; uint8_t vk; bool dead; };   // the launcher's KeyState, 12 bytes
     auto* keys = static_cast<Key*>(out);
     uint32_t kept = 0;
     for (uint32_t i = 0; i < got && i < n; i++)
@@ -86,7 +86,7 @@ bool __stdcall padState(void* self, PadState* out) {
     else {
         out->buttons = real & ~held;
         if (maskDown()) {
-            out->buttons &= ~0x80u;    // Vodka's DOWN bit
+            out->buttons &= ~0x80u;    // the launcher's DOWN bit
             if (out->ly < 0) out->ly = 0;   // sticks are up-positive
         }
         if (maskUp()) {
@@ -158,14 +158,6 @@ void install(bool keepTrying) {
     if (g_installed || g_tries >= (keepTrying ? 15 : 3) || GetTickCount64() < g_nextTry) return;
     g_nextTry = GetTickCount64() + 2000;
     g_tries++;
-    static bool named;
-    if (!named) {
-        named = true;
-        wchar_t path[MAX_PATH];
-        GetModuleFileNameW(nullptr, path, MAX_PATH);
-        const wchar_t* name = wcsrchr(path, L'\\');   // the file name only: the folders can hold the user's name
-        log("inputblock: host image is %ls", name ? name + 1 : path);
-    }
     uintptr_t* t = findReadingTable();
     if (!t) { log("inputblock: not installed (attempt %d): the game's buttons will still reach it behind our panels", g_tries); return; }
     bool ok = swap(&t[kKeyCount], reinterpret_cast<void*>(&keyCount), reinterpret_cast<void**>(&g_keyCount)) &&
@@ -201,7 +193,7 @@ LRESULT CALLBACK dropEscape(int code, WPARAM wParam, LPARAM lParam) {
     if (code >= 0 && wParam == PM_REMOVE && keysBlocked()) {
         bool esc = false;
         if (m->message == WM_KEYDOWN || m->message == WM_KEYUP || m->message == WM_SYSKEYDOWN || m->message == WM_SYSKEYUP) esc = m->wParam == VK_ESCAPE;
-        else if (m->message == WM_INPUT) {   // Vodka reads the keyboard from raw input
+        else if (m->message == WM_INPUT) {   // the launcher reads the keyboard from raw input
             RAWINPUT in;
             UINT size = sizeof in;
             esc = GetRawInputData(reinterpret_cast<HRAWINPUT>(m->lParam), RID_INPUT, &in, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
@@ -260,7 +252,7 @@ bool hookImport(void* real, void* mine) {
     return done;
 }
 
-// Vodka's own SDL reading of a pad (it imports these two): the same hiding again, button by button.
+// The launcher's own SDL reading of a pad (it imports these two): the same hiding again, button by button.
 bool (*g_sdlButton)(void*, int);
 int16_t (*g_sdlAxis)(void*, int);
 uint64_t g_sdlHeld;   // bit n: button n was pressed while a panel was up and has not been let go

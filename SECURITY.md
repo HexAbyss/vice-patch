@@ -1,5 +1,7 @@
 # Security
 
+**English** · [Português (Brasil)](docs/translations/pt-BR/SECURITY.md) · [Português (Portugal)](docs/translations/pt-PT/SECURITY.md) · [Español (España)](docs/translations/es-ES/SECURITY.md) · [Español (México)](docs/translations/es-MX/SECURITY.md) · [Français](docs/translations/fr-FR/SECURITY.md) · [Deutsch](docs/translations/de-DE/SECURITY.md) · [Italiano](docs/translations/it-IT/SECURITY.md) · [Polski](docs/translations/pl-PL/SECURITY.md) · [Русский](docs/translations/ru-RU/SECURITY.md) · [한국어](docs/translations/ko-KR/SECURITY.md) · [简体中文](docs/translations/zh-CN/SECURITY.md) · [繁體中文](docs/translations/zh-TW/SECURITY.md)
+
 Vice Patch is a DLL that runs inside the game process, so a flaw in it can matter. Please report it privately.
 
 ## Reporting
@@ -12,8 +14,6 @@ A maintainer will answer as soon as they can, and will tell you what is planned.
 
 - Code in this repository (`src/` and the build script).
 - What the DLL does to the game process: the memory it reads and writes, the input it injects, and the window it draws.
-
-Problems in Vodka itself belong at [skuza-oss/vodka](https://github.com/skuza-oss/vodka).
 
 ## Staying safe as a user
 

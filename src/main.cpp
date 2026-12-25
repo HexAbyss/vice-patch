@@ -1,4 +1,4 @@
-// Vice Patch: fixes and small additions for GTA VI on Vodka, in one DLL. Put VicePatch.dll in Vodka's mods folder.
+// Vice Patch: fixes and small additions for the game, in one DLL. Put VicePatch.dll in the launcher's mods folder.
 // This file only runs the loop. What the mod does lives in src/features/, one folder each; src/shared/ is what they share.
 #include <windows.h>
 #include <cstring>
@@ -15,7 +15,16 @@
 #include "shared/window.h"
 
 namespace {
-// The language the game was told to use: Vodka's LARP_GAME_LANGUAGE, else the system's.
+// A nightly says which one it is in the log ("build.bat nightly" defines both names).
+#ifdef VP_NIGHTLY
+#define VP_TEXT2(x) #x
+#define VP_TEXT(x) VP_TEXT2(x)
+constexpr char kBuild[] = " (nightly " VP_TEXT(VP_NIGHTLY) ", " VP_TEXT(VP_COMMIT) ")";
+#else
+constexpr char kBuild[] = "";
+#endif
+
+// The language the game was told to use (the launcher passes it in the environment), else the system's.
 std::wstring gameLocale() {
     wchar_t buf[LOCALE_NAME_MAX_LENGTH] = L"";
     GetEnvironmentVariableW(L"LARP_GAME_LANGUAGE", buf, LOCALE_NAME_MAX_LENGTH);
@@ -39,7 +48,7 @@ DWORD WINAPI run(LPVOID) {
     vp::organizeSettings(dir);
 
     std::wstring locale = gameLocale();
-    vp::log("Vice Patch %s started, language %ls", vp::update_feature::kVersion, locale.c_str());
+    vp::log("Vice Patch %s%s started, language %ls", vp::update_feature::kVersion, kBuild, locale.c_str());
     vp::diagnostic::startup();
     bool on[16] = {};
     for (int i = 0; i < vp::kFeatureCount && i < 16; i++) {
@@ -59,6 +68,10 @@ DWORD WINAPI run(LPVOID) {
 
         ULONGLONG now = GetTickCount64();
         vp::inputblock::heartbeat();   // if this loop stalls, what is hidden from the game is given back
+        if (vp::closeDue(now)) {
+            vp::log("close: the game did not end by itself, ending the process");
+            ExitProcess(0);
+        }
         if (!attached) {
             if (now < nextAttach) continue;
             nextAttach = now + 500;

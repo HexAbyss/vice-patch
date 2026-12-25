@@ -12,7 +12,7 @@ namespace {
 constexpr ULONGLONG kRetryMs = 500;            // the game takes the key only once its opening is over (about 7 s): it is sent again after this
 constexpr int kMaxTries = 120;
 constexpr ULONGLONG kPadHoldMs = 150;          // how long the pad's A is held
-constexpr unsigned kPadA = 0x4;                // A in the bits of Vodka's pad state
+constexpr unsigned kPadA = 0x4;                // A in the bits of the launcher's pad state
 
 ULONGLONG g_upSince, g_lastTry, g_padUntil;
 int g_tries;
@@ -45,7 +45,7 @@ void tick(const Context& c) {
     bool pad = pad::connected();
     log("skip-start: pressing %s (try %d)", pad ? "A on the pad" : "Shift", g_tries);
     if (pad) {
-        // Vodka never sees the A added here, so it would keep the prompts of the title screen: say which pad this is.
+        // The launcher never sees the A added here, so it would keep the prompts of the title screen: say which pad this is.
         lastinput::note(lastPadIsPlayStation() ? lastinput::PlayStationPad : lastinput::Pad);
         inputblock::install();
         inputblock::press(kPadA);

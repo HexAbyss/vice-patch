@@ -1,5 +1,7 @@
 # update
 
+**English** · [Português (Brasil)](docs/README.pt-BR.md) · [Português (Portugal)](docs/README.pt-PT.md) · [Español (España)](docs/README.es-ES.md) · [Español (México)](docs/README.es-MX.md) · [Français](docs/README.fr-FR.md) · [Deutsch](docs/README.de-DE.md) · [Italiano](docs/README.it-IT.md) · [Polski](docs/README.pl-PL.md) · [Русский](docs/README.ru-RU.md) · [한국어](docs/README.ko-KR.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md)
+
 Offers a newer release on a full-screen page, installs it and shows how it went. The checking, the downloading and the replacing of files are in `src/shared/update/`; how it all works is in [docs/UPDATING.md](../../../docs/UPDATING.md).
 
 ## When it appears
@@ -16,7 +18,7 @@ The second block does not wait longer than 15 seconds for a check that has not a
 
 ## The page
 
-A sunset with palm silhouettes, drawn in code from two masks (`tools/palms`, turned into `palms_data.cpp` by `tools/make_palms_data.py`), laid out like the game's save screen: the title at the top left, the mods on the left, the selected mod's details and release notes on the right, the prompts at the bottom right. It is a transparent window over the game's whole window that never takes focus, and it keeps the game's input hidden while it is up.
+A sunset with palm silhouettes, drawn in code from two masks (`src/shared/palms_data.cpp`), laid out like the game's save screen: the title at the top left, the mods on the left, the selected mod's details and release notes on the right, the prompts at the bottom right. It is a transparent window over the game's whole window that never takes focus, and it keeps the game's input hidden while it is up.
 
 The sky takes a few hundred milliseconds to draw, so it is drawn once per window size and copied afterwards. If any window ends up above the page, it puts itself back on top and logs it.
 
@@ -24,11 +26,11 @@ Steps:
 
 1. **Ask:** one row per mod with the installed and the new version. Confirm updates; back means later (not again for a day).
 2. **Updating:** while a mod installs, its row shows the share that has arrived and a bar along its bottom; a mod waiting for its turn has a hollow ring; a mod that is done has a teal check and one that failed an orange exclamation mark. The details on the right say the same in words. The selection can move between mods at any time. Back hides the page and the update goes on.
-3. **Result:** "restart the game to finish", or that nothing was changed. Close game ends the game (and forces it after 10 seconds), keep playing hides the page. After an update that worked, a third prompt offers to open the repository in the browser to star it. It is offered once per mod: `star=1` in the mod's section of `hexabyss-update.ini` stops it coming back.
+3. **Result:** "restart the game to finish", or that nothing was changed. Close game ends the game (ending the process as soon as its window is gone, or after 10 seconds), keep playing hides the page. After an update that worked, a third prompt offers to open the repository in the browser to star it. It is offered once per mod: `star=1` in the mod's section of `hexabyss-update.ini` stops it coming back.
 
 ## Language
 
-The page starts in the game's language (`LARP_GAME_LANGUAGE`, else the Windows one, else what the pause menu shows) and the player can change it with a strip of tabs at the bottom left, in the style of the game's tab bars: left and right arrows, LB and RB (L1 and R1 on PlayStation), or a click on a tab or on the caps at the ends. It has the 13 languages Vodka offers. The choice is saved as `language=` in `hexabyss-update.ini` and is meant for the mods' own screens; the Exit game row keeps following the game's language.
+The page starts in the game's language (the launcher's setting, else the Windows one, else what the pause menu shows) and the player can change it with a strip of tabs at the bottom left, in the style of the game's tab bars: left and right arrows, LB and RB (L1 and R1 on PlayStation), or a click on a tab or on the caps at the ends. It has the 13 languages the launcher offers. The choice is saved as `language=` in `hexabyss-update.ini` and is meant for the mods' own screens; the Exit game row keeps following the game's language.
 
 The page's texts are in `strings.cpp` (the translations are this project's). The release notes come from the manifest, one text per language when the maintainer gives them. Each line may start with `[new]`, `[better]`, `[fix]` or `[thanks]`; the page groups the lines under those titles (the titles are in `strings.cpp`), in that order, and skips the empty groups. See docs/UPDATING.md.
 

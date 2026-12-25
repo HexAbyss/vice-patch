@@ -1,5 +1,7 @@
 # Updating
 
+**English** · [Português (Brasil)](translations/pt-BR/UPDATING.md) · [Português (Portugal)](translations/pt-PT/UPDATING.md) · [Español (España)](translations/es-ES/UPDATING.md) · [Español (México)](translations/es-MX/UPDATING.md) · [Français](translations/fr-FR/UPDATING.md) · [Deutsch](translations/de-DE/UPDATING.md) · [Italiano](translations/it-IT/UPDATING.md) · [Polski](translations/pl-PL/UPDATING.md) · [Русский](translations/ru-RU/UPDATING.md) · [한국어](translations/ko-KR/UPDATING.md) · [简体中文](translations/zh-CN/UPDATING.md) · [繁體中文](translations/zh-TW/UPDATING.md)
+
 From the version after 0.1.0-alpha on, the DLL can update itself from inside the game. It asks first and never restarts the game.
 
 ## What you see
@@ -39,7 +41,7 @@ Mods that carry this module find each other inside the game through a named bloc
 
 ## Releasing (maintainers)
 
-One time: `powershell -File scripts\sign-update.ps1 -NewKey`. It saves the private key to `%USERPROFILE%\.hexabyss\update-key.json` and prints the public key for `src/features/update/config.h`. Back the private key up and keep it out of every repository. If it is lost, installed copies can never be updated again, because they only trust the old public key.
+One time: `powershell -File scripts\sign-update.ps1 -NewKey`. It saves the private key to `%USERPROFILE%\update-key.json` (or to the file named in `UPDATE_KEY_FILE`, when it is set) and prints the public key for `src/features/update/config.h`. Back the private key up and keep it out of every repository. If it is lost, installed copies can never be updated again, because they only trust the old public key.
 
 For each release:
 

@@ -1,11 +1,11 @@
 name: Fix or feature suggestion
-description: A problem in the game on Vodka that the patch could fix
+description: A problem in the game that the patch could fix
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Good candidates are small, offline fixes for things that are missing or wrong when GTA VI runs on Vodka. Anything that touches online play is out of scope.
+        Good candidates are small, offline fixes for things that are missing or wrong in the game. Anything that touches online play is out of scope.
   - type: textarea
     id: idea
     attributes:

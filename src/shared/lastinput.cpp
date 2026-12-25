@@ -1,5 +1,5 @@
-// Vodka keeps the kind of the last input in one byte (1 keyboard and mouse, 2 an Xbox or generic pad, 3 a PlayStation pad) and
-// the game's prompts follow it. It is set from Vodka's own reading of the host's pads, so input that this DLL adds to what the
+// The launcher keeps the kind of the last input in one byte (1 keyboard and mouse, 2 an Xbox or generic pad, 3 a PlayStation pad) and
+// the game's prompts follow it. It is set from the launcher's own reading of the host's pads, so input that this DLL adds to what the
 // game reads never reaches it. The byte has no name in the executable, but the code that sets it stores 1, 2 and 3 to the same
 // address with `mov byte ptr [rip+disp], imm8`, and no other address gets all three: that is how it is found.
 #include "lastinput.h"
@@ -37,7 +37,7 @@ uint8_t* find() {
     uint8_t* found = nullptr;
     for (auto& [target, kinds] : stores) {
         if (kinds.size() != 3) continue;
-        if (found) return nullptr;   // not unique: Vodka's code is not what this was written for
+        if (found) return nullptr;   // not unique: the launcher's code is not what this was written for
         found = const_cast<uint8_t*>(target);
     }
     return found;
@@ -46,7 +46,7 @@ uint8_t* find() {
 
 void watch() {
     static int last = -1;
-    if (!g_tried) { g_tried = true; g_byte = find(); log(g_byte ? "lastinput: Vodka's byte is at %p" : "lastinput: Vodka's last-input byte was not found%p", g_byte); }
+    if (!g_tried) { g_tried = true; g_byte = find(); log(g_byte ? "lastinput: the launcher's byte is at %p" : "lastinput: the launcher's last-input byte was not found%p", g_byte); }
     if (g_byte && *g_byte != last) { last = *g_byte; log("lastinput: the byte is now %d", last); }
 }
 
@@ -59,8 +59,8 @@ void note(Kind kind) {
     if (!g_tried) {
         g_tried = true;
         g_byte = find();
-        if (g_byte) log("lastinput: Vodka's byte is at %p (now %u)", g_byte, *g_byte);
-        else log("lastinput: Vodka's last-input byte was not found, the prompts are left as they are");
+        if (g_byte) log("lastinput: the launcher's byte is at %p (now %u)", g_byte, *g_byte);
+        else log("lastinput: the launcher's last-input byte was not found, the prompts are left as they are");
     }
     if (g_byte && *g_byte <= 3) *g_byte = (uint8_t)kind;
 }

@@ -1,10 +1,30 @@
 @echo off
 rem Vice Patch - builds build\dist\VicePatch.dll with MSVC (Visual Studio or the Build Tools, with "Desktop development with C++").
-rem The DLL is the whole mod: put it in Vodka's mods folder.
+rem The DLL is the whole mod: put it in the mods folder.
 rem Sources: src\*.cpp, src\shared\*.cpp, src\shared\update\*.cpp and src\features\<name>\*.cpp. Each folder is compiled on its own, so two
 rem features can have files with the same name.
+rem
+rem   build.bat            the normal build
+rem   build.bat nightly    a test build: its log line names today's date, the next free number and the commit
+rem   build.bat nightly 3  the same, with the number given
 setlocal EnableExtensions
 cd /d "%~dp0"
+
+set "NIGHTLY="
+if "%~1"=="" goto args_done
+if /i not "%~1"=="nightly" ( echo Usage: build.bat [nightly [number]] & exit /b 1 )
+for /f %%D in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') do set "DAY=%%D"
+set "NUMBER=%~2"
+if defined NUMBER goto have_number
+rem A number is taken once its tag is on origin, so building again without publishing keeps it.
+set "NUMBER=1"
+:next_number
+git ls-remote --exit-code --tags origin "nightly-%DAY%.%NUMBER%" >nul 2>&1
+if errorlevel 3 ( echo The nightly tags could not be read from origin. Give the number: build.bat nightly 2 & exit /b 1 )
+if not errorlevel 2 ( set /a NUMBER+=1 & goto next_number )
+:have_number
+set "NIGHTLY=%DAY%.%NUMBER%"
+:args_done
 
 where cl >nul 2>&1
 if not errorlevel 1 goto have_cl
@@ -28,6 +48,7 @@ rmdir /s /q build\obj 2>nul
 mkdir build\obj build\dist 2>nul
 rem /MT puts the C runtime inside the DLL, so it has nothing to install beside it. /Brepro makes the same source give the same file.
 set "CL_OPTS=/nologo /c /std:c++17 /O2 /EHsc /MT /utf-8 /W3 /Brepro /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc"
+if defined NIGHTLY for /f %%C in ('git rev-parse --short HEAD') do set "CL_OPTS=%CL_OPTS% /DVP_NIGHTLY=%NIGHTLY% /DVP_COMMIT=%%C"
 call :compile src src
 if errorlevel 1 goto fail
 call :compile shared src\shared
@@ -44,6 +65,7 @@ link /nologo /DLL /MACHINE:X64 /Brepro /OUT:build\dist\VicePatch.dll @build\obje
 if errorlevel 1 goto fail
 echo.
 echo Built build\dist\VicePatch.dll
+if defined NIGHTLY echo Nightly %NIGHTLY%
 exit /b 0
 
 :compile

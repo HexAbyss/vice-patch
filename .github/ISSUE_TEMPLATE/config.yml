@@ -3,9 +3,6 @@ contact_links:
   - name: Help with an install
     url: https://github.com/HexAbyss/vice-patch/blob/main/SUPPORT.md
     about: Steps to check before opening an issue
-  - name: Problem with Vodka itself
-    url: https://github.com/skuza-oss/vodka/issues
-    about: Launcher, crashes, performance and the shader cache
   - name: Security problem
     url: https://github.com/HexAbyss/vice-patch/security/advisories/new
     about: Please report it privately

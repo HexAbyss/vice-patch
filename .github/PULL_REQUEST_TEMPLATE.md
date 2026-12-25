@@ -2,7 +2,7 @@
 
 ## How it was tried
 
-<!-- Built with build.bat? Tried in the game on Vodka? If you did not run it in the game, say so. -->
+<!-- Built with build.bat? Tried in the game? If you did not run it in the game, say so. -->
 
 ## Checklist
 
