@@ -26,7 +26,7 @@ Kroki:
 
 1. **Pytanie:** jeden wiersz na moda z zainstalowaną i nową wersją. Zatwierdzenie aktualizuje; wstecz oznacza później (przez dzień nie pyta ponownie).
 2. **Aktualizowanie:** gdy mod się instaluje, jego wiersz pokazuje, ile już dotarło, i pasek na dole; mod czekający na swoją kolej ma pusty pierścień; gotowy mod ma morski znacznik, a nieudany pomarańczowy wykrzyknik. Szczegóły po prawej mówią to samo słowami. Zaznaczenie można w każdej chwili przenosić między modami. Wstecz ukrywa stronę, a aktualizacja trwa dalej.
-3. **Wynik:** „uruchom grę ponownie, aby dokończyć” albo że nic nie zostało zmienione. Zamknij grę kończy grę (i wymusza to po 10 sekundach), graj dalej ukrywa stronę. Po udanej aktualizacji trzecia podpowiedź proponuje otworzyć repozytorium w przeglądarce, żeby dać mu gwiazdkę. Jest to proponowane raz na moda: `star=1` w sekcji moda w `hexabyss-update.ini` sprawia, że nie wraca.
+3. **Wynik:** „uruchom grę ponownie, aby dokończyć” albo że nic nie zostało zmienione. Zamknij grę kończy grę (proces jest kończony, gdy tylko zniknie okno gry, albo po 10 sekundach), graj dalej ukrywa stronę. Po udanej aktualizacji trzecia podpowiedź proponuje otworzyć repozytorium w przeglądarce, żeby dać mu gwiazdkę. Jest to proponowane raz na moda: `star=1` w sekcji moda w `hexabyss-update.ini` sprawia, że nie wraca.
 
 ## Język
 

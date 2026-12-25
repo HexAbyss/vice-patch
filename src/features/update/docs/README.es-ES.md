@@ -26,7 +26,7 @@ Pasos:
 
 1. **Preguntar:** una fila por mod con la versión instalada y la nueva. Confirmar actualiza; atrás significa más tarde (no vuelve a preguntar durante un día).
 2. **Actualizando:** mientras un mod se instala, su fila muestra la parte que ha llegado y una barra en la parte inferior; un mod que espera su turno tiene un anillo hueco; un mod terminado tiene una marca verde azulada y uno que ha fallado, un signo de exclamación naranja. Los detalles de la derecha dicen lo mismo con palabras. La selección puede moverse entre mods en cualquier momento. Atrás oculta la página y la actualización continúa.
-3. **Resultado:** "reinicia el juego para terminar", o que no se cambió nada. Cerrar el juego termina el juego (y lo fuerza tras 10 segundos), seguir jugando oculta la página. Después de una actualización correcta, una tercera indicación ofrece abrir el repositorio en el navegador para darle una estrella. Se ofrece una vez por mod: `star=1` en la sección del mod en `hexabyss-update.ini` impide que vuelva a salir.
+3. **Resultado:** "reinicia el juego para terminar", o que no se cambió nada. Cerrar el juego termina el juego (termina el proceso en cuanto su ventana desaparece, o tras 10 segundos), seguir jugando oculta la página. Después de una actualización correcta, una tercera indicación ofrece abrir el repositorio en el navegador para darle una estrella. Se ofrece una vez por mod: `star=1` en la sección del mod en `hexabyss-update.ini` impide que vuelva a salir.
 
 ## Idioma
 

@@ -1,6 +1,7 @@
 // The game resolves a label's text through one function: it is given the text hash and answers an entry whose method at +8 writes the
 // string's address into the record the caller passes. This hook answers a small range of hashes with entries of its own and forwards
 // every other hash to the game. The entry also reports the table as found, which is what makes the label count as loaded.
+#include "extenderrows.h"
 #include "texthook.h"
 #include <windows.h>
 #include <atomic>
@@ -42,14 +43,39 @@ constexpr uint32_t kSettingsLabel = 0x2226fb22;   // the hash of the Settings en
 char g_settings[96];
 std::atomic<int> g_settingsVersion;
 
+// The words of a text entry, read the way the game reads them; null when it has none. The caller guards the read.
+const char* wordsOf(void* entry) {
+    auto vtable = *static_cast<const void* const* const*>(entry);
+    uint8_t record[0x60] = {};
+    if (!reinterpret_cast<bool (*)(void*, int, void*)>(vtable[1])(entry, 0, record)) return nullptr;
+    const char* text;
+    memcpy(&text, record + 0x18, sizeof text);
+    return text;
+}
+
+// A script extender's labels are hashes of this range. Ours among them are told by their words, when they are looked up. The extender
+// keeps the words a row was asked with, so the lookup of ours is answered here, in the language of now.
+constexpr uint32_t kExtenderFirst = 0x4C415251, kExtenderCount = 256;
+std::atomic<uint32_t> g_extender[2];
+
+int extenderSlot(uint32_t hash, void* entry) {
+    __try {
+        const char* words = wordsOf(entry);
+        for (int slot = 0; words && slot < 2; slot++) {
+            const char* ours = extenderrows::given(slot);   // not the slot's words now, which the language may have changed
+            if (ours && strcmp(ours, words) == 0) {
+                g_extender[slot] = hash;
+                return slot;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return -1;
+}
+
 // The game's answer for the Settings label is read the way the game reads it, so the language it shows is known the moment the menu is drawn.
 void noteSettings(void* entry) {
     __try {
-        auto vtable = *static_cast<const void* const* const*>(entry);
-        uint8_t record[0x60] = {};
-        if (!reinterpret_cast<bool (*)(void*, int, void*)>(vtable[1])(entry, 0, record)) return;
-        const char* text;
-        memcpy(&text, record + 0x18, sizeof text);
+        const char* text = wordsOf(entry);
         if (!text) return;
         char copy[sizeof g_settings] = {};
         strncpy_s(copy, text, sizeof copy - 1);
@@ -77,6 +103,10 @@ void* detour(void* table, uint32_t hash, uint8_t exact, void* found) {
     }
     void* entry = g_original(table, hash, exact, found);
     if (hash == kSettingsLabel && entry) noteSettings(entry);
+    if (hash - kExtenderFirst < kExtenderCount && entry) {
+        int slot = extenderSlot(hash, entry);
+        if (slot >= 0 && g_slots[slot].text.load(std::memory_order_acquire)) return &g_slots[slot];
+    }
     return entry;
 }
 }  // namespace
@@ -103,6 +133,16 @@ const char* settingsText() {
 }
 
 uint32_t hash(int slot) { return kFirst + slot; }
+
+const char* text(int slot) { return slot >= 0 && slot < kSlots ? g_slots[slot].text.load(std::memory_order_acquire) : nullptr; }
+
+uint32_t extenderHash(int slot) { return slot >= 0 && slot < 2 ? g_extender[slot].load() : 0; }
+
+void resolve(uint32_t hash) {
+    if (!g_installed || hash - kExtenderFirst >= kExtenderCount) return;
+    uint64_t table = 0, found = 0;
+    detour(&table, hash, 0, &found);   // the lookup the menu makes when it draws the label
+}
 
 void set(int slot, const wchar_t* text) {
     if (slot < 0 || slot >= kSlots || !text) return;

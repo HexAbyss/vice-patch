@@ -12,6 +12,7 @@ src
 ├── shared            kod używany przez więcej niż jedną funkcję
 │   ├── devices.cpp
 │   ├── diagnostic.cpp
+│   ├── extenderrows.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
@@ -60,6 +61,7 @@ Aby dodać poprawkę, utwórz `src/features/<name>/`, napisz `Feature` i dodaj j
 | `pad.cpp` | przyciski pada z SDL3 i XInput, dla klawiszy, na które reagują nasze ekrany |
 | `inputblock.cpp` | ukrywanie wejścia przed grą na każdej drodze (tabela launchera, SDL, XInput, komunikaty i odpytywanie klawiatury) oraz dodawanie przycisków pada do tego, co gra czyta |
 | `pausehook.cpp` | dodawanie wierszy do listy pauzy gry w trakcie jej budowania, odróżnianie ich od wierszy innych modów i wykrywanie zatwierdzenia na nich (metoda jest w [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)) |
+| `extenderrows.cpp` | prośba o dwa wiersze pauzy do rozszerzacza skryptów, gdy załadowany jest taki z własnymi wierszami |
 | `texthook.cpp` | własne teksty dla etykiet gry |
 | `pausemenu.cpp` | który wiersz pauzy jest zaznaczony i (dla rozwiązania zapasowego) rysowanie wiersza jako niezaznaczonego kodem samej gry |
 | `gamelang.cpp` | język ustawiony w grze, czytany z tekstu menu pauzy |

@@ -2,6 +2,7 @@
 // are made of plain memory here, laid out as the code reads them, and the game's own functions (copy, link, find an attribute) are small
 // stand-ins. Nothing needs the game.
 #include "../src/shared/pausehook.cpp"
+#include "../src/shared/texthook.cpp"   // for the stand-in of the game's text lookup
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -399,6 +400,61 @@ void secondOpeningStartsAgain() {
     CHECK(places(0) == 7 && places(1) == 8 && ownRow(7) == 0 && ownRow(8) == 1);
 }
 
+// The extender's rows: their words are answered by its text lookup, and our icons are on them from the first opening.
+struct Words { const void* const* vtable; const char* text; };
+bool readWords(void* self, int, void* record) {
+    memcpy(static_cast<uint8_t*>(record) + 0x18, &static_cast<Words*>(self)->text, sizeof(char*));
+    return true;
+}
+const void* const kWordsVt[2] = {nullptr, reinterpret_cast<const void*>(&readWords)};
+Words g_modsWords = {kWordsVt, "Mods"}, g_exitWords = {kWordsVt, "Exit game"};
+constexpr uint32_t kTheirMods = 0x4C415251, kTheirExit = 0x4C415252;
+void* standInLookup(void*, uint32_t hash, uint8_t, void*) {
+    return hash == kTheirMods ? &g_modsWords : hash == kTheirExit ? &g_exitWords : nullptr;
+}
+int standInRowAdd(void*, const char*, uint32_t* id) { *id = 1; return 0; }
+int standInRowRemove(void*, uint32_t) { return 0; }
+int standInTable(void* out, uint32_t size) {
+    vp::extenderrows::Api api = {};
+    api.size = size;
+    api.available = 1;
+    api.rowAdd = standInRowAdd;
+    api.rowRemove = standInRowRemove;
+    memcpy(out, &api, size);
+    return 1;
+}
+void extenderIcons() {
+    reset();
+    CHECK(vp::extenderrows::takeFrom(standInTable, "Mods", "Exit game"));
+    vp::texthook::g_original = standInLookup;
+    vp::texthook::g_installed = true;
+    void* list = mk();
+    at<uint8_t>(list, kPanelMark) = 1;
+    g_widgets.clear();
+    for (int i = 0; i < 5; i++) g_widgets.push_back(widgetRow(0x1000u + i, false));
+    g_widgets.push_back(widgetRow(kSettingsLabel, true));
+    g_widgets.push_back(widgetRow(kTheirMods, true));
+    g_widgets.push_back(widgetRow(kTheirExit, true));
+    publish(list);
+    adopt(list);   // nothing was drawn yet
+    CHECK(iconOf(g_widgets[5]) == kFromSettings.plain);
+    CHECK(iconOf(g_widgets[6]) == kIcon[1].plain && iconOf(g_widgets[7]) == kIcon[2].plain);
+
+    // The language changes in the game: the rows say it, though the extender still holds the words it was asked with.
+    auto says = [](uint32_t label) {
+        uint64_t table = 0, found = 0;
+        return std::string(vp::texthook::wordsOf(vp::texthook::detour(&table, label, 0, &found)));
+    };
+    CHECK(says(kTheirExit) == "Exit game");
+    vp::texthook::set(1, L"Sair do jogo");
+    CHECK(says(kTheirExit) == "Sair do jogo" && says(kTheirMods) == "Mods");
+    g_rowsOn = true;
+    g_list = reinterpret_cast<uintptr_t>(list);
+    at<uint64_t>(at<void**>(g_widgets[7], kChildArray)[1], kResolvedOffset) = 0xABCD;
+    refreshLabels();   // the menu is up: the row looks its words up again
+    CHECK(resolvedOf(g_widgets[7]) == 0 && labelOf(g_widgets[7]) == kTheirExit);
+}
+
 void acceptTests() {
     reset();
     static bool answer;
@@ -434,6 +490,7 @@ int main() {
     namesRunOut();
     secondOpeningStartsAgain();
     acceptTests();
+    extenderIcons();   // last: the rows stay taken from the extender
     if (g_failed) { printf("%d checks failed\n", g_failed); return 1; }
     printf("pause row checks passed\n");
     return 0;

@@ -26,7 +26,7 @@ Schritte:
 
 1. **Fragen:** eine Zeile pro Mod mit installierter und neuer Version. Bestätigen aktualisiert; Zurück bedeutet später (einen Tag lang keine neue Frage).
 2. **Aktualisieren:** Während ein Mod installiert wird, zeigt seine Zeile den angekommenen Anteil und unten einen Balken; ein wartender Mod hat einen leeren Ring; ein fertiger Mod hat ein blaugrünes Häkchen und ein fehlgeschlagener ein orangefarbenes Ausrufezeichen. Die Einzelheiten rechts sagen dasselbe in Worten. Die Auswahl kann jederzeit zwischen den Mods wechseln. Zurück blendet die Seite aus und das Update läuft weiter.
-3. **Ergebnis:** „starte das Spiel neu, um abzuschließen“, oder dass nichts geändert wurde. Spiel schließen beendet das Spiel (und erzwingt es nach 10 Sekunden), Weiterspielen blendet die Seite aus. Nach einem gelungenen Update bietet eine dritte Aufforderung an, das Repository im Browser zu öffnen, um ihm einen Stern zu geben. Das wird einmal pro Mod angeboten: `star=1` im Abschnitt des Mods in `hexabyss-update.ini` verhindert, dass es wiederkommt.
+3. **Ergebnis:** „starte das Spiel neu, um abzuschließen“, oder dass nichts geändert wurde. Spiel schließen beendet das Spiel (der Prozess wird beendet, sobald das Spielfenster weg ist, spätestens nach 10 Sekunden), Weiterspielen blendet die Seite aus. Nach einem gelungenen Update bietet eine dritte Aufforderung an, das Repository im Browser zu öffnen, um ihm einen Stern zu geben. Das wird einmal pro Mod angeboten: `star=1` im Abschnitt des Mods in `hexabyss-update.ini` verhindert, dass es wiederkommt.
 
 ## Sprache
 

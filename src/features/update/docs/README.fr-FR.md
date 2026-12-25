@@ -26,7 +26,7 @@ Le ciel met quelques centaines de millisecondes à se dessiner, il est donc dess
 
 1. **Demander :** une ligne par mod avec la version installée et la nouvelle. Valider met à jour ; retour veut dire plus tard (pas redemandé pendant un jour).
 2. **Mise à jour :** pendant qu'un mod s'installe, sa ligne montre la part déjà arrivée et une barre en bas ; un mod qui attend son tour a un anneau vide ; un mod terminé a une coche bleu-vert et un mod en échec un point d'exclamation orange. Les détails à droite disent la même chose en mots. La sélection peut passer d'un mod à l'autre à tout moment. Retour masque la page et la mise à jour continue.
-3. **Résultat :** « redémarrez le jeu pour terminer », ou rien n'a été modifié. Fermer le jeu termine le jeu (et le force après 10 secondes), continuer à jouer masque la page. Après une mise à jour réussie, une troisième invite propose d'ouvrir le dépôt dans le navigateur pour lui mettre une étoile. Elle est proposée une fois par mod : `star=1` dans la section du mod de `hexabyss-update.ini` l'empêche de revenir.
+3. **Résultat :** « redémarrez le jeu pour terminer », ou rien n'a été modifié. Fermer le jeu termine le jeu (le processus est terminé dès que sa fenêtre disparaît, ou après 10 secondes), continuer à jouer masque la page. Après une mise à jour réussie, une troisième invite propose d'ouvrir le dépôt dans le navigateur pour lui mettre une étoile. Elle est proposée une fois par mod : `star=1` dans la section du mod de `hexabyss-update.ini` l'empêche de revenir.
 
 ## Langue
 

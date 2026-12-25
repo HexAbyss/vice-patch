@@ -25,7 +25,8 @@ void organizeSettings(const std::wstring& dir) {
     };
     if (inifile::organize(dir + settings::kFile, "Vice Patch", blocks, 2,
                           "Kept by the mod, no need to edit\nlater: until when (seconds since 1970) the update page is not shown again after \"Later\".\n"
-                          "star: 1 once the page has offered to open the repository."))
+                          "star: 1 once the page has offered to open the repository.\n"
+                          "gameLanguage.<launcher's language>: the language the game showed, while it is another one."))
         log("settings: the Vice Patch section of %ls was laid out", settings::kFile);
 }
 }  // namespace vp

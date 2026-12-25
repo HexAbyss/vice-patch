@@ -129,6 +129,13 @@ static void settingsKeepTheChoices() {
     CHECK(starAsked("A") && !starAsked("B"));
     CHECK(language() == "");                        // other keys untouched
 
+    CHECK(gameLanguage(L"pt-BR") == L"");
+    setGameLanguage(L"pt-BR", L"en-US");
+    CHECK(gameLanguage(L"pt-BR") == L"en-US");
+    CHECK(gameLanguage(L"es-ES") == L"");           // the launcher was set to another language since
+    setGameLanguage(L"pt-BR", L"pt-BR");            // the two agree again: nothing is kept
+    CHECK(gameLanguage(L"pt-BR") == L"");
+
     DeleteFileW((folder + kFile).c_str());
     RemoveDirectoryW(folder.c_str());
 }

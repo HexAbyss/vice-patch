@@ -12,6 +12,7 @@ src
 ├── shared            둘 이상의 기능이 쓰는 코드
 │   ├── devices.cpp
 │   ├── diagnostic.cpp
+│   ├── extenderrows.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
@@ -60,6 +61,7 @@ scripts               릴리스에 서명하는 sign-update.ps1
 | `pad.cpp` | 우리 화면이 반응하는 키를 위한 SDL3와 XInput의 패드 버튼 |
 | `inputblock.cpp` | 모든 경로(런처의 테이블, SDL, XInput, 키보드 메시지와 폴링)에서 게임의 입력을 가리고, 게임이 읽는 값에 패드 버튼을 더함 |
 | `pausehook.cpp` | 게임이 일시정지 목록을 만드는 동안 줄을 추가하고, 다른 모드의 줄과 구별하며, 그 줄의 확인 입력을 감지(방법은 [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)) |
+| `extenderrows.cpp` | 자체 줄이 있는 스크립트 확장기가 로드되어 있으면 일시정지 줄 두 개를 확장기에 요청 |
 | `texthook.cpp` | 게임 라벨에 쓰는 자체 글 |
 | `pausemenu.cpp` | 어떤 일시정지 줄이 선택되었는지, 그리고(대체 방식에서) 게임의 코드로 줄을 선택되지 않은 상태로 그리기 |
 | `gamelang.cpp` | 게임에서 설정한 언어를 일시정지 메뉴 글에서 읽음 |

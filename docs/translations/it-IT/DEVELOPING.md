@@ -12,6 +12,7 @@ src
 ├── shared            codice usato da più di una funzione
 │   ├── devices.cpp
 │   ├── diagnostic.cpp
+│   ├── extenderrows.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
@@ -60,6 +61,7 @@ Per aggiungere una correzione, crea `src/features/<name>/`, scrivi una `Feature`
 | `pad.cpp` | i pulsanti del controller tramite SDL3 e XInput, per i tasti a cui rispondono le nostre schermate |
 | `inputblock.cpp` | nascondere l'input al gioco su ogni percorso (la tabella del launcher, SDL, XInput, messaggi e lettura della tastiera) e aggiungere pulsanti del controller a ciò che legge |
 | `pausehook.cpp` | aggiungere righe alla lista di pausa del gioco mentre la costruisce, distinguerle da quelle di altri mod e notare la conferma su di esse (il metodo è in [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)) |
+| `extenderrows.cpp` | chiedere le due righe di pausa a uno script extender quando ne è caricato uno con righe proprie |
 | `texthook.cpp` | testi nostri per le etichette del gioco |
 | `pausemenu.cpp` | quale riga di pausa è selezionata e (per il ripiego) disegnare una riga come non selezionata con il codice del gioco |
 | `gamelang.cpp` | la lingua impostata nel gioco, letta dal testo del menu di pausa |

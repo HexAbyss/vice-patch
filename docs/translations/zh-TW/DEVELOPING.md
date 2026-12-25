@@ -12,6 +12,7 @@ src
 ├── shared            多個功能使用的程式碼
 │   ├── devices.cpp
 │   ├── diagnostic.cpp
+│   ├── extenderrows.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
@@ -60,6 +61,7 @@ scripts               sign-update.ps1，用於簽署發行版本
 | `pad.cpp` | 來自 SDL3 與 XInput 的手把按鈕，用於我們自己畫面回應的按鍵 |
 | `inputblock.cpp` | 在每條路徑上對遊戲隱藏輸入（啟動器的表、SDL、XInput、鍵盤訊息與輪詢），並向遊戲讀取的內容加入手把按鈕 |
 | `pausehook.cpp` | 在遊戲建立暫停清單時加入列，將它們與其他模組的列區分開，並察覺在其上的確認（方法見 [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)） |
+| `extenderrows.cpp` | 當載入了自帶暫停列的指令碼擴充器時，向它要求兩個暫停列 |
 | `texthook.cpp` | 遊戲標籤使用的自訂文字 |
 | `pausemenu.cpp` | 哪一列暫停項目被選取，以及（備用方式中）用遊戲自身的程式碼把某列畫成未選取 |
 | `gamelang.cpp` | 遊戲中設定的語言，從暫停選單文字讀取 |
