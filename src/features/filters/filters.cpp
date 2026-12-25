@@ -2,7 +2,6 @@
 #include <windows.h>
 #include <atomic>
 #include <cstdint>
-#include <cstring>
 #include "shared/game.h"
 #include "shared/hook.h"
 #include "shared/log.h"
@@ -40,7 +39,7 @@ std::atomic<float> g_kept[Count];       // 0..1
 int g_index[kVarCount];                 // each value's place in the frame's array, -1 when the game has none
 float* g_frame;
 std::atomic<bool> g_ready, g_installed, g_tried;
-void (*g_update)();
+uint64_t (*g_update)(void*);
 
 uint32_t joaat(const char* s) {   // the game's hash of a name: lower case, one-at-a-time
     uint32_t h = 0;
@@ -49,16 +48,18 @@ uint32_t joaat(const char* s) {   // the game's hash of a name: lower case, one-
     return h;
 }
 
-// Runs on the game's thread after its own timecycle update.
-void updateDetour() {
-    g_update();
-    if (!g_ready.load(std::memory_order_acquire)) return;
+// Runs on the game's thread after its own timecycle update. The argument and the result are passed through, because what runs
+// behind this may be another mod's hook that needs both.
+uint64_t updateDetour(void* self) {
+    uint64_t result = g_update(self);
+    if (!g_ready.load(std::memory_order_acquire)) return result;
     for (int i = 0; i < kVarCount; i++) {
         float keep = g_kept[kVars[i].filter].load(std::memory_order_relaxed);
         if (keep >= 1.0f || g_index[i] < 0) continue;
         float* cell = g_frame + g_index[i];
         *cell = kVars[i].neutral + keep * (*cell - kVars[i].neutral);
     }
+    return result;
 }
 
 // Finds each value's place in the game's table of names, which pairs a name hash with a place in the frame's array.
@@ -84,13 +85,13 @@ bool resolve(uintptr_t base) {
 }
 
 bool install(uintptr_t base) {
-    if (memcmp(reinterpret_cast<const void*>(base + kUpdate), kUpdateBytes, sizeof kUpdateBytes) != 0) {
-        log("filters: the game's timecycle update is not what was expected, the filters stay as they are");
-        return false;
-    }
     if (!resolve(base)) return false;
     g_frame = reinterpret_cast<float*>(base + kFrame);
-    return hook::install(base + kUpdate, kUpdateBytes, 6, reinterpret_cast<void*>(&updateDetour), reinterpret_cast<void**>(&g_update));
+    // Another mod may have hooked the update already (a script extender does): ours then goes in front of that hook.
+    if (hook::installOrChain(base + kUpdate, kUpdateBytes, 6, reinterpret_cast<void*>(&updateDetour), reinterpret_cast<void**>(&g_update)))
+        return true;
+    log("filters: the game's timecycle update could not be hooked, the filters stay as they are");
+    return false;
 }
 
 bool init() {
