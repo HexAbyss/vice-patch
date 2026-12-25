@@ -68,6 +68,10 @@ DWORD WINAPI run(LPVOID) {
 
         ULONGLONG now = GetTickCount64();
         vp::inputblock::heartbeat();   // if this loop stalls, what is hidden from the game is given back
+        if (vp::closeDue(now)) {
+            vp::log("close: the game did not end by itself, ending the process");
+            ExitProcess(0);
+        }
         if (!attached) {
             if (now < nextAttach) continue;
             nextAttach = now + 500;

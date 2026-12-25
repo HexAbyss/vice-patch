@@ -26,7 +26,7 @@ Steps:
 
 1. **Ask:** one row per mod with the installed and the new version. Confirm updates; back means later (not again for a day).
 2. **Updating:** while a mod installs, its row shows the share that has arrived and a bar along its bottom; a mod waiting for its turn has a hollow ring; a mod that is done has a teal check and one that failed an orange exclamation mark. The details on the right say the same in words. The selection can move between mods at any time. Back hides the page and the update goes on.
-3. **Result:** "restart the game to finish", or that nothing was changed. Close game ends the game (and forces it after 10 seconds), keep playing hides the page. After an update that worked, a third prompt offers to open the repository in the browser to star it. It is offered once per mod: `star=1` in the mod's section of `hexabyss-update.ini` stops it coming back.
+3. **Result:** "restart the game to finish", or that nothing was changed. Close game ends the game (ending the process as soon as its window is gone, or after 10 seconds), keep playing hides the page. After an update that worked, a third prompt offers to open the repository in the browser to star it. It is offered once per mod: `star=1` in the mod's section of `hexabyss-update.ini` stops it coming back.
 
 ## Language
 
