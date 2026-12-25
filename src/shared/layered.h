@@ -26,20 +26,59 @@ inline Frame frameOf(int w, int h, double s) {
 
 struct Win {
     HWND hwnd = nullptr;
+    HWND game = nullptr;
     bool shown = false;
+    bool stay = false;   // a status panel: it follows the game window and stays up when another window is in front
     int x = 0, y = 0, w = 0, h = 0;
     std::wstring key;   // what the bitmap shows; the bitmap is drawn again only when it changes
 };
 
+// The overlay windows are owned by the UI thread, which pumps messages even
+// when a feature stops drawing. Hide topmost windows on foreground loss.
+constexpr UINT_PTR kFocusTimer = 0x5650;
+inline void CALLBACK focusTimer(HWND hwnd, UINT, UINT_PTR, DWORD) {
+    auto win = static_cast<Win*>(GetPropW(hwnd, L"VicePatchFocusWindow"));
+    if (!win) return;
+    if (!win->game || IsIconic(win->game) || (!win->stay && GetForegroundWindow() != win->game)) {
+        if (win->shown) ShowWindow(hwnd, SW_HIDE);
+        win->shown = false;
+    }
+}
+inline bool watchFocus(Win& win, HWND game) {
+    if (!win.hwnd) return false;
+    win.game = game;
+    if (!GetPropW(win.hwnd, L"VicePatchFocusWindow")) {
+        if (!SetPropW(win.hwnd, L"VicePatchFocusWindow", &win)) return false;
+        if (!SetTimer(win.hwnd, kFocusTimer, 100, focusTimer)) {
+            RemovePropW(win.hwnd, L"VicePatchFocusWindow");
+            return false;
+        }
+    }
+    if (!game || IsIconic(game) || (!win.stay && GetForegroundWindow() != game)) {
+        if (win.shown) ShowWindow(win.hwnd, SW_HIDE);
+        win.shown = false;
+        return false;
+    }
+    return true;
+}
+
+// Makes `hwnd` an owned window of the game: it stays just above the game's window in the z-order, goes with it when it is
+// minimized or covered, and is not on top of other programs while the game is in the background.
+inline void own(HWND hwnd, HWND game) {
+    if (!hwnd || !game || GetWindow(hwnd, GW_OWNER) == game) return;
+    SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(game));
+    SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
 // Puts `bmp` in the window.
-inline void blit(Win& win, Gdiplus::Bitmap& bmp) {
+inline void blit(Win& win, Gdiplus::Bitmap& bmp, BYTE alpha = 255) {
     HBITMAP hbm = nullptr;
     bmp.GetHBITMAP(Gdiplus::Color(0, 0, 0, 0), &hbm);
     HDC screen = GetDC(nullptr), mem = CreateCompatibleDC(screen);
     HGDIOBJ old = SelectObject(mem, hbm);
     POINT src{0, 0};
     SIZE size{win.w, win.h};
-    BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    BLENDFUNCTION bf{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
     UpdateLayeredWindow(win.hwnd, screen, nullptr, &size, mem, &src, 0, &bf, ULW_ALPHA);
     SelectObject(mem, old); DeleteObject(hbm); DeleteDC(mem); ReleaseDC(nullptr, screen);
 }

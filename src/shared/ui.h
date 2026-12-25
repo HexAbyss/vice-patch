@@ -7,6 +7,8 @@
 #include "shared/input.h"
 
 namespace vp::ui {
+// How far (in pixels) a line of capitals sits below the middle of its line box at this size; subtract it to centre the capitals.
+double capShift(const Gdiplus::FontFamily& family, double px);
 const Gdiplus::FontFamily& headingFamily();   // Bahnschrift's condensed cuts are the closest to the game's heading font
 
 // One prompt of the bottom bar, drawn from `right` leftwards: the label, then the button (a pad button or a key).
