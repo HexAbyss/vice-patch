@@ -12,7 +12,22 @@ bool safeLocale(const std::string& s) {
     for (char c : s) if (!(isalnum((unsigned char)c) || c == '-')) return false;
     return true;
 }
+std::wstring gameLanguageKey(const std::wstring& launcher) { return L"gameLanguage." + launcher; }
 }  // namespace
+
+std::wstring gameLanguage(const std::wstring& launcher) {
+    wchar_t buf[32];
+    GetPrivateProfileStringW(L"Vice Patch", gameLanguageKey(launcher).c_str(), L"", buf, 32, file().c_str());
+    std::string s;
+    for (const wchar_t* p = buf; *p; p++) s += (*p < 128) ? (char)*p : '?';
+    return safeLocale(s) ? std::wstring(buf) : L"";
+}
+
+void setGameLanguage(const std::wstring& launcher, const std::wstring& game) {
+    const std::wstring keep = game == launcher ? L"" : game;
+    if (keep == gameLanguage(launcher)) return;
+    WritePrivateProfileStringW(L"Vice Patch", gameLanguageKey(launcher).c_str(), keep.empty() ? nullptr : keep.c_str(), file().c_str());
+}
 
 std::string language() {
     wchar_t buf[32];

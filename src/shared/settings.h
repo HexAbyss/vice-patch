@@ -10,6 +10,10 @@ inline constexpr wchar_t kUpdatesKey[] = L"updates";   // in a mod's own section
 std::string language();                       // a locale name such as "pt-BR", or "" to follow the game's language
 void setLanguage(const std::string& locale);  // "" goes back to following the game
 
+// The language the game showed the last time, kept for each launcher (or system) language and only while the two differ.
+std::wstring gameLanguage(const std::wstring& launcher);   // "" when none is kept
+void setGameLanguage(const std::wstring& launcher, const std::wstring& game);
+
 int getInt(const wchar_t* section, const wchar_t* key, int fallback, int low, int high);   // a number the player chose, kept in low..high
 void setInt(const wchar_t* section, const wchar_t* key, int value);
 

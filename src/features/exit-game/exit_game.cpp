@@ -14,6 +14,7 @@
 #include "shared/pausehook.h"
 #include "shared/pausemenu.h"
 #include "shared/question.h"
+#include "shared/settings.h"
 #include "shared/texthook.h"
 #include "strings.h"
 
@@ -37,6 +38,17 @@ bool g_dimmed;   // the game's selected row is drawn plain, because ours is the 
 int g_focus = -1;   // the game's row the selection came from when one of our rows took it (first or last); -1 when none of ours is selected
 int g_ours = -1;    // which of ours is selected: 0 Mods, 1 Exit
 struct Keys { bool south, east, enter, back, click; int dir; } g_prev;
+
+// The language to show: the game's, once read; before that, the one it showed last time with this launcher language. The rows a
+// script extender is asked for keep the words they are first given, so the first guess counts.
+const wchar_t* language(const Context& c) {
+    static const std::wstring last = settings::gameLanguage(c.locale);
+    static const wchar_t* kept;
+    const wchar_t* read = gamelang::detected();
+    if (!read) return last.empty() ? c.locale.c_str() : last.c_str();
+    if (read != kept) settings::setGameLanguage(c.locale, kept = read);
+    return read;
+}
 
 Keys readKeys() {
     auto key = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
@@ -75,7 +87,7 @@ void nativeSetup(const Context& c) {
     if (!game::base()) return;   // the game is not known yet: tried again on the next tick
     g_nativeTried = true;
     if (!pausehook::install() || !texthook::install()) return;
-    nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
+    nativeTexts(strings::get(language(c)));
     const pausehook::Row rows[2] = {{texthook::hash(0), 1}, {texthook::hash(1), 2}};
     g_native = pausehook::addRows(rows, 2);
     if (g_native) pausehook::onAccept(&acceptOnOurRow);
@@ -165,7 +177,7 @@ void tickNative(const Context& c) {
     static ULONGLONG retryAt;
     if (!g_asked) { g_asked = true; retryAt = c.now + 1000; gamelang::start(); }
     else if (gamelang::failed() && c.now >= retryAt) { retryAt = c.now + 1000; gamelang::start(); }
-    const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
+    const strings::Text& text = strings::get(language(c));
     int row = g_activate.exchange(-1);
     if (g_dialog) {
         askTick(c);
@@ -187,7 +199,7 @@ void tick(const Context& c) {
     Keys k = readKeys();
     Keys was = g_prev;
     g_prev = k;
-    if (g_native) nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
+    if (g_native) nativeTexts(strings::get(language(c)));
     if (!(c.pauseMenuOpen && c.focused)) {
         if (g_openedAt) reset();
         return;
@@ -223,7 +235,7 @@ void tick(const Context& c) {
     if (shown < kShowDelayMs) return;
     if (!g_asked) { g_asked = true; gamelang::start(); }   // the language is read from the game once per opening of the menu
 
-    const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
+    const strings::Text& text = strings::get(language(c));
     bool pressed = k.dir != was.dir;   // a new direction (an edge)
 
     if (g_focus < 0 && !g_dialog) {
