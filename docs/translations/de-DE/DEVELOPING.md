@@ -12,6 +12,7 @@ src
 ├── shared            Code, den mehr als eine Funktion nutzt
 │   ├── devices.cpp
 │   ├── diagnostic.cpp
+│   ├── extenderrows.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
@@ -60,6 +61,7 @@ Um eine Behebung hinzuzufügen, lege `src/features/<name>/` an, schreibe eine `F
 | `pad.cpp` | Controllertasten aus SDL3 und XInput, für die Tasten, auf die unsere Bildschirme reagieren |
 | `inputblock.cpp` | Eingaben auf jedem Weg vor dem Spiel verbergen (Tabelle des Launchers, SDL, XInput, Tastaturnachrichten und Abfrage) und Controllertasten zu dem hinzufügen, was es liest |
 | `pausehook.cpp` | Zeilen zur Pausenliste des Spiels hinzufügen, während es sie baut, sie von Zeilen anderer Mods unterscheiden und Bestätigen darauf bemerken (die Methode steht in [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)) |
+| `extenderrows.cpp` | die zwei Pausenzeilen bei einem Script-Extender anfragen, wenn einer mit eigenen Zeilen geladen ist |
 | `texthook.cpp` | eigene Texte für die Beschriftungen des Spiels |
 | `pausemenu.cpp` | welche Pausenzeile ausgewählt ist und (für die Ersatzlösung) eine Zeile mit dem Code des Spiels als nicht ausgewählt zeichnen |
 | `gamelang.cpp` | die im Spiel eingestellte Sprache, aus dem Text des Pausenmenüs gelesen |

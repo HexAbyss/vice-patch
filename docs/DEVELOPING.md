@@ -12,6 +12,7 @@ src
 ├── shared            code that more than one feature uses
 │   ├── devices.cpp
 │   ├── diagnostic.cpp
+│   ├── extenderrows.cpp
 │   ├── feature.h
 │   ├── game.cpp
 │   ├── gamelang.cpp
@@ -60,6 +61,7 @@ To add a fix, make `src/features/<name>/`, write a `Feature` and add it to `src/
 | `pad.cpp` | pad buttons from SDL3 and XInput, for the keys our own screens answer to |
 | `inputblock.cpp` | hiding input from the game on every path (the launcher's table, SDL, XInput, keyboard messages and polling), and adding pad buttons to what it reads |
 | `pausehook.cpp` | adding rows to the game's own pause list as it builds it, telling them from the rows of other mods, and noticing Accept on them (the method is in [PAUSE-MENU-ROWS.md](PAUSE-MENU-ROWS.md)) |
+| `extenderrows.cpp` | asking a script extender for the two pause rows, when one with rows of its own is loaded |
 | `texthook.cpp` | texts of our own for the game's labels |
 | `pausemenu.cpp` | which pause row is selected, and (for the fallback) drawing a row as unselected with the game's own code |
 | `gamelang.cpp` | the language set in the game, read from its pause-menu text |

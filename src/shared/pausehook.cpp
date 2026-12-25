@@ -14,9 +14,11 @@
 #include <atomic>
 #include <cstring>
 #include <string>
+#include "extenderrows.h"
 #include "game.h"
 #include "hook.h"
 #include "log.h"
+#include "texthook.h"
 
 namespace vp::pausehook {
 namespace {
@@ -226,10 +228,20 @@ void addRowsTo(void* element) {
     }
 }
 
+// With a script extender loaded the two rows are asked from it, before it reads this list, and none is copied here.
+bool fromExtender(void* element) {
+    for (void* done : g_done) if (done == element) return false;   // it has our copies already
+    __try { return g_rowCount == 2 && extenderrows::take(texthook::text(0), texthook::text(1)); }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        log("pausehook: asking the extender for the rows faulted, ours are added");
+        return false;
+    }
+}
+
 void parseDetour(void* parser, void* element, void* destination) {
     if (g_ok && element && isListSource(element)) {
         g_looking = kAttaches;
-        if (g_rowsOn) addRowsTo(element);
+        if (g_rowsOn && !fromExtender(element)) addRowsTo(element);
     }
     g_parse(parser, element, destination);
 }
@@ -268,6 +280,35 @@ void reicon(void* node, const IconPair& to, int depth) {
 }
 
 bool isRow(void* node) { return node && rd<uintptr_t>(node, 0) == g_base + kRowVt; }
+
+// The label that tells our row `i` apart: the one given to it here, or the extender's.
+uint32_t labelOf(int i) { return extenderrows::taken() ? texthook::extenderHash(i) : g_rows[i].label; }
+
+// The rows are the extender's: they get our icons (from the second opening on, their labels are known by then). When the list
+// came without them, they are given back and ours are copied into the next one.
+void adopt(void* list) {
+    __try {
+        uint32_t count = rd<uint32_t>(list, kChildCount);
+        void* const* children = rd<void* const*>(list, kChildArray);
+        int rows = 0;
+        for (uint32_t i = 0; i < count; i++) {
+            if (!isRow(children[i])) continue;
+            rows++;
+            for (int r = 0; r < g_rowCount; r++) {
+                const Row& want = g_rows[r];
+                if (labelOf(r) && hasLabel(children[i], labelOf(r), 0) && want.icon > 0 &&
+                    want.icon < static_cast<int>(sizeof kIcon / sizeof kIcon[0]))
+                    reicon(children[i], kIcon[want.icon], 0);
+            }
+        }
+        if (rows < 6 + g_rowCount) {
+            log("pausehook: the extender's rows did not show (%d rows), ours are added from the next opening", rows);
+            extenderrows::drop();
+        } else log("pausehook: %d rows in the list, the extender's among them", rows);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        log("pausehook: setting up the extender's rows faulted");
+    }
+}
 
 // The added rows are the last ones that still show the Settings label: the game's own comes before them, and the rows other mods added
 // have their own text by now. They are found by what they are, not by where they stand, because a mod may put a row anywhere in the
@@ -327,7 +368,10 @@ void attachDetour(void* node, void* root, uint8_t first) {
         } else if (--g_looking == 0) log("pausehook: the pause list was not among the widgets of the attaches after its source");
     }
     g_attach(node, root, first);
-    if (found && g_rowsOn) customize(found);   // after the hooks of other mods, so a label they put on an added row does not stay
+    if (found && g_rowsOn) {   // after the hooks of other mods, so a label they put on an added row does not stay
+        if (extenderrows::taken()) adopt(found);
+        else customize(found);
+    }
 }
 }  // namespace
 
@@ -396,7 +440,7 @@ int ownRow(int place) {
         void* const* children = rd<void* const*>(reinterpret_cast<void*>(list), kChildArray);
         if (static_cast<uint32_t>(place) >= count || !isRow(children[place])) return -1;
         for (int i = 0; i < g_rowCount; i++)
-            if (hasLabel(children[place], g_rows[i].label, 0)) return i;
+            if (labelOf(i) && hasLabel(children[place], labelOf(i), 0)) return i;
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return -1;
 }
