@@ -1,284 +1,387 @@
-// An "Exit game" row under the pause menu's last entry, and a question like the game's own before it closes
-// (see README.md in this folder).
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+// The game owns the pause rows and their icons. The save notice is passive.
 #include "exit_game.h"
-#include <algorithm>
+#include "standalone_autosave.h"
+#include "gameplay_save_indicator.h"
+#include "shared/save_art.h"
 #include <atomic>
+#include <algorithm>
 #include "features/mods-menu/mods_menu.h"
-#include "overlay.h"
-#include "selection.h"
+#include "features/game-options/game_options.h"
+#include "shared/gamestart.h"
 #include "shared/game.h"
 #include "shared/gamelang.h"
 #include "shared/inputblock.h"
 #include "shared/log.h"
-#include "shared/pad.h"
 #include "shared/pausehook.h"
 #include "shared/pausemenu.h"
 #include "shared/question.h"
 #include "shared/texthook.h"
-#include "strings.h"
+#include "shared/save_sprite.h"
+#include <cmath>
 
 namespace vp::exit_game {
 namespace {
-// The game's pause menu slides in; our list waits for it to settle. Tune this to the game's animation.
-constexpr ULONGLONG kShowDelayMs = 200;
-constexpr ULONGLONG kHoldMs = 400;   // how long the last seen selection stands while the game's bar moves between rows
-constexpr ULONGLONG kForceMs = 10000;   // the game is ended if it has not closed this long after "yes"
-constexpr ULONGLONG kHookGraceMs = 1500;   // with the pause hooks in, the list is noted while the game builds it; the search waits for that first
+bool nativeReady = false, tried = false;
+std::atomic<int> selected{-1};
+// The Save and exit flow. `saving` is true from the click until the result is handled.
+bool saving = false, freshNeeded = false, failureChoice = false;
+bool waitingForUnpause = false;   // the pause menu is still up and is being closed for the player
+bool needRequest = false;         // the save has not been requested (yet, or any more)
+bool paused = false;              // the player opened the pause menu again mid-flow: popups hidden, the exit held back
+bool inflightOnPause = false;     // the game was already writing when the flow paused; that write is never interrupted
+bool cancelledOnPause = false;    // a queued request was cancelled for the pause; its result is dropped
+bool haveHeld = false;            // the save finished (or failed) while paused; shown when the player continues
+autosave::Outcome held = autosave::Outcome::None;
+bool autoCloseFailed = false;     // the menu did not close: the player is asked to close it
+ULONGLONG closeAt = 0;
+ULONGLONG closeNext = 0, pulseEnd = 0;
+ULONGLONG stripAt = 0, exitAt = 0;   // when the Autosaving strip first showed; when it hands over to the Exiting strip
+// The save itself takes about two seconds; the strips stay long enough to be read.
+constexpr ULONGLONG kSavingStripMs = 3000, kExitStripMs = 2000, kFallbackButtonMs = 8000;
+int closeTries = 0;
+int shownStage = 0;               // 0 none, 1 Autosaving, 2 Exiting game; times 2, plus 1 for the "close the menu" wording
+bool confirmQuit = false;          // "Are you sure you want to quit without saving?" is up
+bool rowShownBusy = false;
+float circleFade = 0;   // 0..1: the row circle fades in and out with the pause menu
+ULONGLONG fadeTick = 0;
+ULONGLONG pauseShownAt = 0;   // when the pause menu last opened
+save_sprite::Sprite rowCircle;
 
-ULONGLONG g_openedAt, g_closeAt, g_selSeen;
-int g_sel = -1;   // the game's selected row, when last seen
-bool g_dialog;
-bool g_asked;   // the language was read for this opening of the menu
-bool g_explained;   // the log said why the list was not on screen, for this opening of the menu
-bool g_searched;    // the fallback search was started for this opening of the menu
-ULONGLONG g_searchAt;   // when it may start: the hooks get a moment to note the list the game is building
-bool g_shownLogged;   // how long the row took to appear was logged for this opening of the menu
-bool g_dimmed;   // the game's selected row is drawn plain, because ours is the lit one
-int g_focus = -1;   // the game's row the selection came from when one of our rows took it (first or last); -1 when none of ours is selected
-int g_ours = -1;    // which of ours is selected: 0 Mods, 1 Exit
-struct Keys { bool south, east, enter, back, click; int dir; } g_prev;
+// The row is "working" from the click until the result is handled, paused or not; it ignores clicks meanwhile.
+bool rowBusy() { return (saving || closeAt) && !failureChoice; }
 
-Keys readKeys() {
-    auto key = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
-    int dir = pad::direction();
-    if (key(VK_UP) || key('W')) dir = -1;
-    else if (!dir && (key(VK_DOWN) || key('S'))) dir = 1;
-    return {pad::down(pad::Button::South), pad::down(pad::Button::East), key(VK_RETURN), key(VK_ESCAPE) || key(VK_BACK),
-            key(VK_LBUTTON), dir};
-}
-
-// The rows can be the game's own: copies of its Settings row that it lays out and draws, which makes them follow the screen as its own
-// rows do. When the game's functions are not the expected ones the rows are drawn over the game instead (shared/pausehook.cpp).
-bool g_native, g_nativeTried;
-std::atomic<int> g_activate{-1};   // 0 Mods, 1 Exit: the row Accept was pressed on, read by the loop
-
-// Runs on the game's thread for each press of Accept. On one of our rows it is ours, and the game never sees it.
-bool acceptOnOurRow() {
+bool acceptOurRow() {
     int row = pausehook::ownRow(pausemenu::selectedRow());
     if (row < 0) return false;
-    g_activate = row;
+    selected.store(row);
     return true;
 }
 
-// Sets the rows' words for the game's language; the labels read them when the pause menu is built.
-void nativeTexts(const strings::Text& text) {
-    static const strings::Text* shown;
-    if (shown == &text) return;
-    bool changed = shown != nullptr;
-    shown = &text;
+void setupNative() {
+    if (tried || !game::base()) return;
+    tried = true;
+    if (!pausehook::install() || !texthook::install()) {
+        log("exit-game: native pause hooks unavailable; no desktop buttons installed");
+        return;
+    }
     texthook::set(0, L"Mods");
-    texthook::set(1, text.row);
-    if (changed && pausemenu::alive()) pausehook::refreshLabels();   // the menu is up in the old language: its rows ask again
+    texthook::set(1, L"Save and exit");
+    // Both rows are copied from the game's source list. Icon 1 is the
+    // game's Game icon and icon 2 is its Quit icon, including selected states.
+    const pausehook::Row rows[] = {{texthook::hash(0), 1}, {texthook::hash(1), 2}};
+    nativeReady = pausehook::addRows(rows, 2);
+    if (nativeReady) pausehook::onAccept(&acceptOurRow);
+    log("exit-game: native pause rows %s", nativeReady ? "enabled" : "unavailable");
 }
 
-void nativeSetup(const Context& c) {
-    if (!game::base()) return;   // the game is not known yet: tried again on the next tick
-    g_nativeTried = true;
-    if (!pausehook::install() || !texthook::install()) return;
-    nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
-    const pausehook::Row rows[2] = {{texthook::hash(0), 1}, {texthook::hash(1), 2}};
-    g_native = pausehook::addRows(rows, 2);
-    if (g_native) pausehook::onAccept(&acceptOnOurRow);
-    log("exit-game: the pause rows are %s", g_native ? "the game's own" : "drawn over the game");
+void showSaveFailure() {
+    confirmQuit = false;
+    if (question::isOpen()) question::close();
+    shownStage = 0;
+    failureChoice = true;
+    question::open({L"Save not confirmed", L"", L"Quit without saving", L"Return to game"});
 }
 
-bool init() {
-    if (overlay::init() && question::init()) return true;
-    log("exit-game: the overlay windows could not be created");
-    return false;
+void beginClosing(ULONGLONG now) {
+    waitingForUnpause = true;
+    autoCloseFailed = false;
+    closeTries = 0;
+    closeNext = now + 250;
+    pulseEnd = 0;
 }
 
-void reset() {
-    overlay::listHide();
-    question::close();
-    inputblock::release();
-    g_openedAt = 0;
-    g_dialog = false;
-    g_focus = -1;
-    g_ours = -1;
-    g_dimmed = false;   // the game's widgets are gone or about to be, so nothing is given back
-    g_sel = -1;
-    g_selSeen = 0;
-    g_asked = false;
-    g_explained = false;
-    g_searched = false;
-    g_shownLogged = false;
+// A real key press (scan code), as if the player pressed it: the game reads Escape from the window's keyboard events, which the
+// game's input table the mod can add to does not cover.
+void sendEscape(bool down) {
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wScan = 0x01;   // Escape
+    in.ki.dwFlags = KEYEVENTF_SCANCODE | (down ? 0 : KEYEVENTF_KEYUP);
+    SendInput(1, &in, sizeof(in));
 }
 
-// The game's row gets its selected look back, before anything moves the game's selection.
-void undim() {
-    if (!g_dimmed) return;
-    pausemenu::restore();
-    g_dimmed = false;
+// Presses Escape for the player, whatever device was used last. Three tries, then the player is asked.
+void autoClose(const Context& c) {
+    if (pulseEnd) {
+        if (c.now >= pulseEnd) {
+            inputblock::pressKey(0);
+            sendEscape(false);
+            pulseEnd = 0;
+            closeNext = c.now + 1200;
+        }
+        return;
+    }
+    if (c.now < closeNext) return;
+    if (closeTries >= 3) {
+        if (!autoCloseFailed) {
+            autoCloseFailed = true;
+            log("exit-game: the pause menu did not close; asking the player to close it");
+        }
+        return;
+    }
+    ++closeTries;
+    // Escape on every device, a pad included: it is the one button that closes the menu whichever way the player plays.
+    log("exit-game: closing the pause menu (try %d, Escape)", closeTries);
+    inputblock::pressKey(VK_ESCAPE);
+    sendEscape(true);
+    pulseEnd = c.now + 70;   // a quick tap, like a hand
 }
 
-// The game left its main pause list (a submenu is up): nothing of ours stays on screen or holds the game's input.
-void away() {
-    undim();
-    overlay::listHide();
-    inputblock::release();
-    g_focus = -1;
-    g_ours = -1;
-    g_sel = -1;
-    g_selSeen = 0;
+void startSave(const Context& c) {
+    if (closeAt || failureChoice || saving) return;   // already working: the row is greyed, a click does nothing
+    saving = true;
+    needRequest = true;
+    paused = haveHeld = cancelledOnPause = inflightOnPause = false;
+    stripAt = exitAt = 0;
+    held = autosave::Outcome::None;
+    log("exit-game: Save and exit selected; closing the pause menu");
+    beginClosing(c.now);
 }
 
-// Our rows stop being the selected ones. `toGame` lets the key that did it reach the game, which then moves its own
-// selection (it is still on the row we took it from); otherwise the game already is where the key leads.
-void leave(bool toGame) {
-    g_focus = -1;
-    g_ours = -1;
-    // Going on to another row, the game moves its own selection: it keeps the row we came from plain and lights the next one,
-    // so nothing is given back. Going back to the row we came from, the game's selection is already there and is lit again.
-    if (toGame) g_dimmed = false; else undim();
-    if (toGame) inputblock::release();
-    else inputblock::set(false);   // the held key stays hidden from the game until it is let go
-}
-
-// The question is up: its answer closes the game or goes back to the menu. The game sees none of this input meanwhile
-// (shared/inputblock.cpp), so back does not close its pause menu.
-void askTick(const Context& c) {
-    if (g_closeAt) return;
-    question::Answer answer = question::poll(c.window, c.device);
-    if (answer == question::Answer::Yes) {
-        log("exit-game: confirmed, closing the game window");
-        PostMessageW(c.window, WM_CLOSE, 0, 0);
-        g_closeAt = c.now + kForceMs;
-    } else if (answer == question::Answer::No) {
-        g_dialog = false;
-        question::close();
-        if (g_focus >= 0) inputblock::set(true);   // our row is still the selected one
+void requestSaveAfterUnpause() {
+    waitingForUnpause = false;
+    needRequest = false;
+    log("exit-game: pause menu closed; requesting autosave");
+    freshNeeded = autosave::busy();
+    if (freshNeeded) {
+        autosave::cancelBeforeSubmit();
+    } else if (!autosave::request(true)) {
+        saving = false;
+        showSaveFailure();
     }
 }
 
-void openQuestion(const strings::Text& text) {
-    g_dialog = true;
-    question::open({text.title, text.body, text.yes, text.no});
-    log("exit-game: pad check (PlayStation: %s):%s", pad::playStation() ? "yes" : "no", pad::describe().c_str());
+// The save's result: the exit notice and the close, or the failure panel.
+void handleResult(const Context& c, autosave::Outcome result) {
+    saving = false;
+    haveHeld = false;
+    held = autosave::Outcome::None;
+    if (result == autosave::Outcome::Observed) {
+        log("exit-game: stable manifest and idle status observed; preparing normal close");
+        exitAt = std::max<ULONGLONG>(c.now, (stripAt ? stripAt : c.now) + kSavingStripMs);   // the Autosaving strip stays up at least three seconds
+        closeAt = exitAt + kExitStripMs;
+    } else {
+        log("exit-game: save unconfirmed; game stays open");
+        showSaveFailure();
+    }
+    game_options::resetTimer();
 }
 
-// With the game's own rows, the game moves the selection among all eight and draws them; this only answers an Accept on ours.
-void tickNative(const Context& c) {
-    if (mods_menu::isOpen()) return;   // the Mods page has the screen and the input
-    if (!g_openedAt) g_openedAt = c.now;
-    // The language is read once per opening of the menu; if the game's text was not there yet, again a moment later.
-    static ULONGLONG retryAt;
-    if (!g_asked) { g_asked = true; retryAt = c.now + 1000; gamelang::start(); }
-    else if (gamelang::failed() && c.now >= retryAt) { retryAt = c.now + 1000; gamelang::start(); }
-    const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
-    int row = g_activate.exchange(-1);
-    if (g_dialog) {
-        askTick(c);
-    } else if (row == 0) {
-        mods_menu::open();
-    } else if (row == 1) {
-        openQuestion(text);
+// One strip for the current stage. It exists (fully transparent) from the click, while the pause menu is being closed, so no window
+// appears or disappears for the game at that moment; it fades in once the menu is gone. The row of the pause menu shows the work meanwhile.
+void syncNotice(const Context& c) {
+    if (failureChoice || confirmQuit) return;
+    int stage = 0;
+    bool hold = false;
+    if (saving && waitingForUnpause && !paused) {
+        stage = 1;
+        hold = !autoCloseFailed;   // when the menu would not close, the strip asks the player to close it and is shown at once
+    } else if (!c.pauseMenuOpen) {
+        if (closeAt && c.now >= exitAt) stage = 2;
+        else if ((saving || closeAt) && !paused && !waitingForUnpause) stage = 1;
+    }
+    int want = stage * 2 + (stage == 1 && autoCloseFailed ? 1 : 0);
+    if (want != shownStage) {
+        if (shownStage && question::isOpen()) question::close();
+        shownStage = want;
+        if (stage == 1) question::notice(L"Autosaving", autoCloseFailed ? L"Close the pause menu to save and quit." : L"", true, autoCloseFailed);
+        else if (stage == 2) question::notice(L"Exiting game", L"Autosaving completed.", false);
+    }
+    if (shownStage) question::hold(hold);
+    if (stage == 1 && !hold && !stripAt) stripAt = c.now;
+    // Only as a fallback, if the save is taking far longer than it should: "Quit now without saving", never while the game queues or writes.
+    question::setExtra(shownStage == 2 && stripAt && c.now - stripAt >= kFallbackButtonMs && !autosave::quitUnsafe() ? L"Quit now without saving" : nullptr);
+}
+
+void openQuitConfirm() {
+    log("exit-game: quit without saving asked for; asking to confirm");
+    confirmQuit = true;
+    if (question::isOpen()) question::close();
+    shownStage = 0;
+    question::open({L"Are you sure you want to quit without saving?", L"", L"Quit without saving", L"Keep saving"});
+}
+
+// "Saving..." on the row while the work is going on, with the loading circle at the bottom left of the window.
+void syncRow(const Context& c) {
+    const bool busy = rowBusy();
+    if (nativeReady && busy != rowShownBusy) {
+        rowShownBusy = busy;
+        texthook::set(1, busy ? L"Saving\u2026" : L"Save and exit");
+        if (c.pauseMenuOpen && pausemenu::alive()) pausehook::refreshLabels();
+    }
+    // The circle fades in with the pause menu's own fade (a quarter second) and out again when it closes.
+    const double dt = fadeTick && c.now > fadeTick ? double(c.now - fadeTick) : 0;
+    fadeTick = c.now;
+    if (!c.pauseMenuOpen) pauseShownAt = 0;
+    else if (!pauseShownAt) pauseShownAt = c.now;
+    // The game blurs the scene first and its rows come in about half a second later: the circle follows the row, not the blur.
+    const bool visible = busy && c.pauseMenuOpen && c.now - pauseShownAt >= 550;
+    circleFade = static_cast<float>(std::clamp<double>(circleFade + (visible ? dt / 300.0 : -dt / 90.0), 0.0, 1.0));   // out with the rows
+    const double eased = circleFade * circleFade * (3 - 2 * circleFade);
+    RECT r{};
+    POINT origin{0, 0};
+    if (circleFade > 0 && c.window && GetClientRect(c.window, &r) && ClientToScreen(c.window, &origin) &&
+        r.right >= 200 && r.bottom >= 150) {
+        const double sx = r.right / 1920.0, sy = r.bottom / 1080.0;
+        int size = std::max(1, (int)std::lround(38 * sy));
+        // Just after the row's text in the game's 1080p layout (measured from a screenshot at 1920x1080).
+        save_sprite::show(rowCircle, c.window, save_art::Art::Circle,
+            origin.x + (int)std::lround(204 * sx) - size / 2, origin.y + (int)std::lround(754 * sy) - size / 2, size, size, c.now,
+            (int)std::lround(255 * eased));
+    } else {
+        save_sprite::hide(rowCircle);
     }
 }
 
 void tick(const Context& c) {
-    gamelang::fromText(texthook::settingsText());   // the game's own word for Settings, as the menu was drawn
-    if (g_closeAt && c.now > g_closeAt) {
-        log("exit-game: the game did not close, ending the process");
-        ExitProcess(0);
-    }
-    if (!g_nativeTried) nativeSetup(c);   // once the game is known, long before its pause menu is first built
-    if (!g_native) pausehook::install();
-    Keys k = readKeys();
-    Keys was = g_prev;
-    g_prev = k;
-    if (g_native) nativeTexts(strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str()));
-    if (!(c.pauseMenuOpen && c.focused)) {
-        if (g_openedAt) reset();
-        return;
-    }
-    inputblock::install();
-    if (g_native) { tickNative(c); return; }
-    if (mods_menu::isOpen()) { overlay::listHide(); return; }   // the Mods page has the screen and the input; the keys are tracked above
-    if (!g_openedAt) {
-        g_openedAt = c.now;
-    }
-    // Whether the game's main pause list is up is read from its memory, a few reads. In a submenu (Game, Audio...) it is not,
-    // and then nothing of ours is drawn or selected, and the game keeps its input. The question stays up once opened.
-    if (!pausemenu::listVisible() && !g_dialog) {
-        away();
-        // The game builds the list again each time the menu opens. If the one we knew is gone, look for the new one (on a worker
-        // thread: the loop never waits for it). A list that only is hidden, as in a submenu, is not looked for again.
-        if (!g_explained && c.now - g_openedAt > 300 && !pausemenu::alive()) {
-            g_explained = true;
-            pausemenu::explain();
-            g_searchAt = c.now + (pausehook::installed() ? kHookGraceMs : 0);
+    setupNative();
+    static bool warmed = false;
+    if (!warmed && gamestart::started()) {
+        warmed = true;
+        question::warm(c.window);
+        if (c.window) {   // the row's circle: its window and picture are made now, at no opacity
+            save_sprite::show(rowCircle, c.window, save_art::Art::Circle, 0, 0, 38, 38, c.now, 0);
+            save_sprite::hide(rowCircle);
         }
-        // The direct lookup is tried on every tick above; the search only runs once the hooks had their moment (or at once
-        // when they are not there to note the list).
-        if (g_explained && !g_searched && c.now >= g_searchAt && !pausemenu::alive()) {
-            g_searched = true;
-            pausemenu::search();
-        }
-        return;
+        autosave::prewarm();
     }
-    static ULONGLONG nextReport;
-    if (g_dialog && c.now >= nextReport) { nextReport = c.now + 1000; inputblock::report(); }
-    ULONGLONG shown = c.now - g_openedAt;
-    if (shown < kShowDelayMs) return;
-    if (!g_asked) { g_asked = true; gamelang::start(); }   // the language is read from the game once per opening of the menu
 
-    const strings::Text& text = strings::get(gamelang::detected() ? gamelang::detected() : c.locale.c_str());
-    bool pressed = k.dir != was.dir;   // a new direction (an edge)
+    // The player opened the pause menu again while the flow was running: hold the mod's own steps, never the game's write.
+    if (saving && !paused && !waitingForUnpause && !failureChoice && c.pauseMenuOpen) {
+        paused = true;
+        inflightOnPause = autosave::submitted();
+        if (!inflightOnPause) {
+            autosave::cancelBeforeSubmit();
+            cancelledOnPause = true;
+        }
+        log("exit-game: pause menu opened; flow paused (%s)", inflightOnPause ? "the game's write continues" : "request held back");
+    }
 
-    if (g_focus < 0 && !g_dialog) {
-        // The game wraps from its last entry to its first and back. At either end it is kept from seeing the key that
-        // would wrap, and the selection goes to our row instead.
-        int sel = g_dimmed ? g_sel : selection::selectedRow(c.window);   // the game's bar is off while ours is lit
-        if (sel >= 0) { g_sel = sel; g_selSeen = c.now; }
-        const int last = selection::kRows - 1;
-        if (c.now - g_selSeen >= kHoldMs) {   // no selected row on screen: a submenu, so the game's screen is left alone
-            overlay::listHide();
-            inputblock::maskMove(false, false);
-            return;
+    if (saving && waitingForUnpause && c.focused) {
+        if (c.pauseMenuOpen) {
+            autoClose(c);
+        } else {
+            inputblock::pressKey(0);
+            if (pulseEnd) sendEscape(false);
+            pulseEnd = 0;
+            waitingForUnpause = false;
+            autoCloseFailed = false;
+            if (needRequest) requestSaveAfterUnpause();
         }
-        inputblock::maskMove(sel == 0, sel == last);
-        if ((sel == last && pressed && k.dir == 1) || (sel == 0 && pressed && k.dir == -1)) {
-            g_focus = sel;
-            g_ours = sel == 0 ? 1 : 0;   // down past the last row lands on Mods, the first on top of Exit
-            inputblock::set(true);
-            inputblock::maskMove(false, false);
+    }
+
+    // The pause menu was closed again: the flow continues by itself, where it was.
+    if (saving && paused && !c.pauseMenuOpen && c.focused) {
+        paused = false;
+        if (!autosave::busy()) cancelledOnPause = false;
+        log("exit-game: pause menu closed; continuing (%s)",
+            haveHeld ? "the save already finished" : inflightOnPause ? "the game is still writing" : "requesting the save now");
+        if (haveHeld) handleResult(c, held);
+        else if (!inflightOnPause) requestSaveAfterUnpause();
+    }
+
+    auto result = autosave::poll();
+    if (result != autosave::Outcome::None) {
+        if (cancelledOnPause && result == autosave::Outcome::Failed && !inflightOnPause) {
+            cancelledOnPause = false;   // the request we held back; nothing was written
+        } else if (saving && paused) {
+            held = result;
+            haveHeld = true;
+            log("exit-game: save finished while paused; shown when the player continues");
+        } else if (saving && !waitingForUnpause && !failureChoice) {
+            if (!freshNeeded) handleResult(c, result);
         }
-    } else if (g_focus >= 0 && !g_dialog) {
-        bool fromTop = g_focus == 0;
-        // Up from Mods goes to the game's last entry (the game wraps from its first); down from Exit goes to its first (the game wraps from
-        // its last). Between our two rows the selection only moves here.
-        if (pressed && k.dir == -1) { if (g_ours > 0) g_ours--; else leave(fromTop); }
-        else if (pressed && k.dir == 1) { if (g_ours < 1) g_ours++; else leave(!fromTop); }
-        else if ((k.east && !was.east) || (k.back && !was.back)) { undim(); leave(true); }   // back closes the game's pause menu as usual
     }
-    // The mouse is polled, because the list takes no clicks of its own: our row lights up under the pointer.
-    POINT cursor;
-    int hovered = c.device == Device::KeyboardMouse && GetCursorPos(&cursor) ? overlay::rowAt(c.window, cursor) : -1;
-    bool hover = hovered >= 0;
-    bool rowPressed = hover && k.click && !was.click;
-    if (!g_dialog) {
-        bool confirm = g_focus >= 0 && ((k.south && !was.south) || (k.enter && !was.enter));
-        int row = rowPressed ? hovered : confirm ? g_ours : -1;
-        if (row == 0) {
-            mods_menu::open();
-            return;
+    if (saving && freshNeeded && !autosave::busy()) {
+        freshNeeded = false;
+        if (!autosave::request(true)) {
+            saving = false;
+            showSaveFailure();
         }
-        if (row == 1) openQuestion(text);
-    } else {
-        askTick(c);
     }
-    int lit = g_dialog ? 1 : g_focus >= 0 ? g_ours : hovered;   // which of ours is lit, -1 for none
-    if (lit >= 0 && !g_dimmed) {
-        int row = g_focus >= 0 ? g_focus : g_sel;
-        if (row >= 0 && pausemenu::deselect(row)) g_dimmed = true;
-    } else if (lit < 0) {
-        undim();
+
+    if (closeAt && c.now >= closeAt && c.focused && !c.pauseMenuOpen) {
+        if (c.window) {
+            question::close();
+            shownStage = 0;
+            closeAt = 0;
+            log("exit-game: requesting normal window close");
+            PostMessageW(c.window, WM_CLOSE, 0, 0);
+        } else {
+            closeAt = 0;
+            question::notice(L"Exit unavailable", L"The game window could not be found.", false);
+        }
     }
-    overlay::listShow(c.window, text, lit);
-    if (!g_shownLogged) { g_shownLogged = true; log("exit-game: the row is up %llu ms after the menu opened", shown); }
+
+    // The confirmation closes by itself if the save moves on while it is up (writing, finished, or the pause menu opened).
+    if (confirmQuit && (!saving || c.pauseMenuOpen || autosave::quitUnsafe())) {
+        log("exit-game: quit confirmation closed (%s)", !saving ? "the save finished" : c.pauseMenuOpen ? "the pause menu opened" : "the game is writing");
+        confirmQuit = false;
+        question::close();
+        shownStage = 0;
+    }
+    syncNotice(c);
+    if (confirmQuit && question::isOpen()) {
+        auto answer = question::poll(c.window, c.device);
+        if (answer == question::Answer::Yes && c.focused && c.window) {
+            log("exit-game: player confirmed quit without saving");
+            confirmQuit = false;
+            question::close();
+            PostMessageW(c.window, WM_CLOSE, 0, 0);
+        } else if (answer != question::Answer::None) {
+            log("exit-game: player kept saving");
+            confirmQuit = false;
+            question::close();
+            shownStage = 0;
+        }
+    } else if (failureChoice && question::isOpen()) {
+        auto answer = question::poll(c.window, c.device);
+        if (answer != question::Answer::None) {
+            failureChoice = false;
+            question::close();
+            if (answer == question::Answer::Yes && c.focused && c.window) {
+                log("exit-game: player chose quit without saving");
+                PostMessageW(c.window, WM_CLOSE, 0, 0);
+            } else {
+                log("exit-game: returned to game after unconfirmed save");
+            }
+        }
+    } else if (question::isBusy()) {
+        auto answer = question::poll(c.window, c.device);
+        if (answer == question::Answer::Extra && shownStage == 2 && !autosave::quitUnsafe()) openQuitConfirm();
+    }
+
+    // Only the game renders the two menu rows. No desktop copies or
+    // fallback windows are created when the native hook is unavailable.
+    int row = selected.exchange(-1);
+    if (nativeReady && !pausehook::nativeRows()) {
+        nativeReady = false;
+        log("exit-game: native pause rows became unavailable");
+    }
+    if (nativeReady && c.focused && c.pauseMenuOpen && !mods_menu::isOpen()) {
+        if (row == 0 && !saving && !closeAt && !failureChoice) mods_menu::open();
+        else if (row == 1) startSave(c);
+    }
+    syncRow(c);
+    gameplay_indicator::tick(c, autosave::normalSaving() && !saving && !closeAt);
+    bool suspended = !gamestart::started() || c.state.hudTitle || saving || closeAt || failureChoice;
+    bool canRequest = c.focused && !c.pauseMenuOpen && !c.state.hudShop;
+    if (game_options::due(c.now, suspended, canRequest) && !autosave::busy()) {
+        log("game-options: interval autosave requested");
+        autosave::request();
+    }
 }
-}  // namespace
 
+bool init() {
+    game_options::load();
+    if (!question::init()) return false;
+    save_art::init();
+    return true;
+}
+} // namespace
+void prepare() { setupNative(); }
 const Feature feature = {"exit-game", init, tick};
-}  // namespace vp::exit_game
+} // namespace vp::exit_game

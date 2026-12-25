@@ -2,17 +2,20 @@
 #include <windows.h>
 #include <cstdarg>
 #include <cstdio>
+#include <mutex>
 #include <string>
 
 namespace {
 FILE* g_log;
 std::wstring g_dir;
+std::mutex g_logMutex;   // the save worker thread logs too
 }
 
 namespace vp {
 const std::wstring& logDirectory() { return g_dir; }
 // The last run's log is kept as VicePatch.previous.log, so a test that needs two runs leaves both.
 void openLog(const wchar_t* dir) {
+    std::lock_guard<std::mutex> lock(g_logMutex);
     g_dir = dir;
     std::wstring file = g_dir + L"VicePatch.log";
     MoveFileExW(file.c_str(), (g_dir + L"VicePatch.previous.log").c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -20,6 +23,7 @@ void openLog(const wchar_t* dir) {
 }
 
 void log(const char* fmt, ...) {
+    std::lock_guard<std::mutex> lock(g_logMutex);
     if (!g_log) return;
     va_list a;
     va_start(a, fmt);

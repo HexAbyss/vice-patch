@@ -29,6 +29,7 @@ constexpr ULONGLONG kStallMs = 250;
 bool alive() { return GetTickCount64() - g_beat < kStallMs; }
 std::atomic<ULONGLONG> g_keysQuietUntil;   // the keyboard stays blocked a moment after the panel closes
 std::atomic<uint32_t> g_inject;            // pad buttons added to what the game reads
+std::atomic<uint32_t> g_keyInject;         // a keyboard key (virtual-key code) added to what the game reads
 std::atomic<uint32_t> g_held;              // pad buttons pressed while blocked, hidden until they are let go
 
 void (*g_onRead)();
@@ -45,23 +46,31 @@ bool keysBlocked() { return blockOn() || GetTickCount64() < g_keysQuietUntil; }
 
 uint32_t __stdcall keyCount(void* self) {
     g_keyCalls++;
-    if (!keysBlocked()) return g_keyCount(self);
-    g_keysSeen += g_keyCount(self);
-    return 0;
+    uint32_t count = g_keyCount(self);
+    if (keysBlocked()) { g_keysSeen += count; return 0; }
+    return count + ((g_keyInject && alive() && count < UINT32_MAX) ? 1u : 0u);
 }
 uint32_t __stdcall keyState(void* self, uint32_t n, void* out) {
     g_stateCalls++;
-    if (keysBlocked()) return 0;
+    if (keysBlocked() || !out || !n) return 0;
     uint32_t got = g_keyState(self, n, out);
     bool up = maskUp(), down = maskDown();
-    if (!(up || down) || !out) return got;
+    uint32_t injected = alive() ? g_keyInject.load() : 0;
     struct Key { uint32_t scan, point; uint8_t vk; bool dead; };   // the launcher's KeyState, 12 bytes
     auto* keys = static_cast<Key*>(out);
     uint32_t kept = 0;
-    for (uint32_t i = 0; i < got && i < n; i++)
-        {
+    bool alreadyDown = false;
+    for (uint32_t i = 0; i < got && i < n; i++) {
         uint8_t vk = keys[i].vk;
-        if (!((down && (vk == VK_DOWN || vk == 'S')) || (up && (vk == VK_UP || vk == 'W')))) keys[kept++] = keys[i];
+        if ((down && (vk == VK_DOWN || vk == 'S')) || (up && (vk == VK_UP || vk == 'W'))) continue;
+        if (vk == injected) alreadyDown = true;
+        keys[kept++] = keys[i];
+    }
+    if (injected && !alreadyDown && kept < n) {
+        Key key{};
+        key.vk = static_cast<uint8_t>(injected);
+        key.scan = MapVirtualKeyW(injected, MAPVK_VK_TO_VSC);
+        keys[kept++] = key;
     }
     return kept;
 }
@@ -312,6 +321,8 @@ void hold(bool on) {
     if (on) g_holds++;
     else if (g_holds > 0 && --g_holds == 0) g_keysQuietUntil = GetTickCount64() + 300;
 }
+
+void pressKey(unsigned vk) { g_keyInject = vk <= 255 ? vk : 0; }
 
 void release() {
     g_blockOn = false;
