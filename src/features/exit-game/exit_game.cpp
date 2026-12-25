@@ -40,8 +40,8 @@ int g_focus = -1;   // the game's row the selection came from when one of our ro
 int g_ours = -1;    // which of ours is selected: 0 Mods, 1 Exit
 struct Keys { bool south, east, enter, back, click; int dir; } g_prev;
 
-// The language to show: the game's, once read; before that, the one it showed last time with this launcher language. The rows a
-// script extender is asked for keep the words they are first given, so the first guess counts.
+// The language to show: the game's, once read; before that, the one it showed last time with this launcher language, which is what
+// the first pause menu is drawn in.
 const wchar_t* language(const Context& c) {
     static const std::wstring last = settings::gameLanguage(c.locale);
     static const wchar_t* kept;

@@ -444,7 +444,7 @@ void refreshLabels() {
         void* const* children = rd<void* const*>(reinterpret_cast<void*>(list), kChildArray);
         for (uint32_t i = 0; i < count; i++)
             for (int r = 0; r < g_rowCount; r++)
-                if (isRow(children[i]) && hasLabel(children[i], g_rows[r].label, 0)) relabel(children[i], g_rows[r].label, 0);
+                if (isRow(children[i]) && labelOf(r) && hasLabel(children[i], labelOf(r), 0)) relabel(children[i], labelOf(r), 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 

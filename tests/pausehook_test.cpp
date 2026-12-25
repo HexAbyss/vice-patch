@@ -439,6 +439,20 @@ void extenderIcons() {
     adopt(list);   // nothing was drawn yet
     CHECK(iconOf(g_widgets[5]) == kFromSettings.plain);
     CHECK(iconOf(g_widgets[6]) == kIcon[1].plain && iconOf(g_widgets[7]) == kIcon[2].plain);
+
+    // The language changes in the game: the rows say it, though the extender still holds the words it was asked with.
+    auto says = [](uint32_t label) {
+        uint64_t table = 0, found = 0;
+        return std::string(vp::texthook::wordsOf(vp::texthook::detour(&table, label, 0, &found)));
+    };
+    CHECK(says(kTheirExit) == "Exit game");
+    vp::texthook::set(1, L"Sair do jogo");
+    CHECK(says(kTheirExit) == "Sair do jogo" && says(kTheirMods) == "Mods");
+    g_rowsOn = true;
+    g_list = reinterpret_cast<uintptr_t>(list);
+    at<uint64_t>(at<void**>(g_widgets[7], kChildArray)[1], kResolvedOffset) = 0xABCD;
+    refreshLabels();   // the menu is up: the row looks its words up again
+    CHECK(resolvedOf(g_widgets[7]) == 0 && labelOf(g_widgets[7]) == kTheirExit);
 }
 
 void acceptTests() {
