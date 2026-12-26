@@ -27,6 +27,7 @@ constexpr uintptr_t kParse = 0x4062610, kAttach = 0x57E5AB0, kIsPanel = 0x593240
 constexpr uintptr_t kCopy = 0x40786E0, kInsert = 0x4FB59E0, kRoute = 0x22BEE30;   // copy a source element, link it after another; route a command
 constexpr uintptr_t kRowVt = 0x6310470, kTextVt = 0x61A2C90, kTextDerivedVt = 0x61A38E0;
 constexpr uint32_t kSettingsLabel = 0x2226FB22u;   // the text hash of the Settings row's label
+constexpr int kSettingsIndex = 5;   // the source row we copy
 constexpr size_t kLabelOffset = 0x198, kChildCount = 0x16C, kChildArray = 0x170;
 constexpr size_t kSourceFirst = 0x48, kSourceNext = 0x30, kSourceParent = 0x28;   // the layout source's children are a linked list
 constexpr uintptr_t kAcceptEventVt = 0x6318160;   // the vtable of the command a press of Accept sends
@@ -96,25 +97,6 @@ void* childAt(void* node, int index) {
     return c;
 }
 
-// The list's source: the first six children rows with children of their own, the last a stack panel, and any rows other mods added
-// between them. The parser is given every array of every file the game loads, so most calls end at the first check.
-bool isListSource(void* element) {
-    __try {
-        int n = childCount(element);
-        if (n < 7) return false;
-        for (int i = 0; i < 6; i++) {
-            void* row = childAt(element, i);
-            if (!row || childCount(row) == 0) return false;
-        }
-        void* stack = childAt(element, n - 1);
-        if (!stack || childCount(stack) == 0) return false;
-        void* attr = g_findAttr(stack, "type");   // kind 0 = a string value
-        if (!attr || rd<uint8_t>(attr, 0x10) != 0) return false;
-        const char* type = rd<const char*>(attr, 8);
-        return type && strcmp(type, "rage__fwuiStackPanel") == 0;
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-
 // Only a panel has a child list at +0x16C/+0x170; a leaf has other data there.
 bool holdsChildren(void* node) { return node && g_isPanel(node) != nullptr; }
 
@@ -142,6 +124,27 @@ bool nameOf(void* row, char*& bytes, uint32_t& size, uint32_t& room) {
     return false;
 }
 
+// The shop's product panel has the same shape. Check the internal name of Settings before asking
+// the extender for rows or making copies. The label check at widget attach time comes too late.
+bool isListSource(void* element) {
+    __try {
+        int n = childCount(element);
+        if (n < 7) return false;   // other mods can add rows between Settings and the last panel
+        for (int i = 0; i < kSettingsIndex; i++) {
+            void* row = childAt(element, i);
+            if (!row || childCount(row) == 0) return false;
+        }
+        void* settings = childAt(element, kSettingsIndex);
+        if (!settings || childCount(settings) == 0) return false;
+        void* stack = childAt(element, n - 1);
+        if (!stack || childCount(stack) == 0 || !isStack(stack)) return false;
+        char* name = nullptr;
+        uint32_t size = 0, room = 0;
+        return nameOf(settings, name, size, room) && strcmp(name, "PREFAB_List_Item_Settings") == 0 &&
+               isStack(rd<void*>(element, kSourceParent));
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
 bool renameCopy(void* source, void* copy, void* list) {
     char *from = nullptr, *to = nullptr;
     uint32_t fromSize = 0, toSize = 0, fromRoom = 0, toRoom = 0;
@@ -165,7 +168,7 @@ bool renameCopy(void* source, void* copy, void* list) {
 // Copies the Settings row's source (the sixth child) once for each added row and links the copies after the last row, before the
 // hidden panel. Other mods put theirs next to Settings, so a mod that counts on the seventh row does not land on these.
 void insertRows(void* element) {
-    void* source = childAt(element, 5);
+    void* source = childAt(element, kSettingsIndex);
     void* previous = childAt(element, childCount(element) - 2);
     for (int i = 0; source && previous && i < g_rowCount; i++) {
         void* copy = g_copy(source);
@@ -214,12 +217,10 @@ bool find(Walk& w, void* root) {
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
-// Our rows go into the pause list only: a screen the game loads at boot has a list of the same shape inside a grid, where a copy of the
-// Settings row would break the layout. The list's own parent is a stack panel too.
+// The sizing and fill passes share a verified pause list. Insert once.
 void addRowsTo(void* element) {
     __try {
         for (void* done : g_done) if (done == element) return;
-        if (!isStack(rd<void*>(element, kSourceParent))) return;
         g_done[g_doneAt++ % 4] = element;
         insertRows(element);
     } __except (EXCEPTION_EXECUTE_HANDLER) {

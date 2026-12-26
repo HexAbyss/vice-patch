@@ -22,6 +22,7 @@ build\test\hook_test.exe
 cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\pausehook_test.exe" tests\pausehook_test.cpp src\shared\hook.cpp src\shared\game.cpp src\shared\log.cpp src\shared\extenderrows.cpp
 if errorlevel 1 exit /b 1
 build\test\pausehook_test.exe
+if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /MT /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE /Isrc /Fo"build\test\\" /Fe"build\test\extenderrows_test.exe" tests\extenderrows_test.cpp src\shared\extenderrows.cpp src\shared\log.cpp
 if errorlevel 1 exit /b 1
 build\test\extenderrows_test.exe

@@ -61,8 +61,8 @@ const char* nameText(void* row) {
     return "";
 }
 // The pause list's source as the game ships it: six rows and the hidden stack panel, inside a stack panel of its own.
-void* gameSource() {
-    static const char* names[6] = {"pm_map_000", "pm_game_00", "pm_store_0", "pm_help_00", "pm_photo_0", "pm_setting"};
+void* gameSource(const char* settingsName = "PREFAB_List_Item_Settings") {
+    const char* names[6] = {"pm_map_000", "pm_game_00", "pm_store_0", "pm_help_00", "pm_photo_0", settingsName};
     void* holder = stackNode();
     void* element = mk();
     addChild(holder, element);
@@ -111,7 +111,8 @@ void standInInsert(void* copy, void* previous) {
 }
 int g_routed;
 int standInRoute(void*, void*) { g_routed++; return 0; }
-void standInParse(void*, void*, void*) {}
+int g_parses;
+void standInParse(void*, void*, void*) { g_parses++; }
 void (*g_insideAttach)(void* list);   // what the hooks of other mods do while the game attaches the widgets
 void* g_list_under_test;
 void standInAttach(void*, void*, uint8_t) { if (g_insideAttach) g_insideAttach(g_list_under_test); }
@@ -206,6 +207,7 @@ void reset() {
     g_insert = standInInsert;
     g_route = standInRoute;
     g_parse = standInParse;
+    g_parses = 0;
     g_attach = standInAttach;
     g_insideAttach = nullptr;
     g_looking = 0;
@@ -368,6 +370,59 @@ void sourceChecks() {
     CHECK(isListSource(many));   // rows of other mods do not hide the list
 }
 
+// The shop's product panel has the same stack shape as a pause list extended by three mods.
+// The two passes must both reach the game without adding copies or starting a pause widget search.
+void shopLayoutStaysIntact() {
+    reset();
+    void* panel = stackNode();
+    nameAttr(panel, "PRE_Product_Info_Panel");
+    void* element = mk();
+    addChild(panel, element);
+    const char* counter = "GRD_Description_And_Counter_Container";
+    for (int i = 0; i < 9; i++) addChild(element, sourceRow(i == 5 ? counter : "product_item", 0x300u + i));
+    addChild(element, stackNode());
+    void* original[10];
+    for (int i = 0; i < 10; i++) original[i] = sourceAt(element, i);
+    CHECK(!isListSource(element));
+    for (int pass = 0; pass < 2; pass++) {
+        parseDetour(nullptr, element, nullptr);
+        CHECK(rowsOf(element) == 10);
+        CHECK(g_doneAt == 0 && g_looking == 0);
+    }
+    CHECK(g_parses == 2);
+    for (int i = 0; i < 10; i++) CHECK(sourceAt(element, i) == original[i]);
+    CHECK(strcmp(nameText(original[5]), counter) == 0);
+    CHECK(g_rowsOn && g_ok);
+    openMenu(gameSource(), nullptr, nullptr);
+    CHECK(places(0) == 6 && places(1) == 7);
+}
+
+void onlyTheSettingsSourceMatches() {
+    reset();
+    // Keep the label hash and shape of a real pause list. Only the source name differs.
+    for (const char* name : {"GRD_Description_And_Counter_Container", "PREFAB_List_Item_SettingsExtra",
+                             "PREFAB_List_Item_Settin~V", "other_row"}) {
+        void* element = gameSource(name);
+        parseDetour(nullptr, element, nullptr);
+        CHECK(rowsOf(element) == 7 && g_doneAt == 0 && g_looking == 0);
+    }
+    void* element = gameSource();
+    void* attr = at<void*>(sourceAt(element, 5), kSourceFirst);
+    at<const char*>(attr, 0) = "Other";
+    CHECK(!isListSource(element));
+    at<const char*>(attr, 0) = "Name";
+    at<uint32_t>(attr, 0x5c) = 1;   // invalid buffer
+    CHECK(!isListSource(element));
+    at<uint32_t>(attr, 0x5c) = 64;
+    at<uint32_t>(attr, 0x58)++;     // extra trailing null in the source buffer
+    CHECK(isListSource(element));
+    void* holder = at<void*>(element, kSourceParent);
+    at<const char*>(at<void*>(holder, kSourceFirst), 8) = "rage__fwuiGrid";
+    CHECK(!isListSource(element));
+    parseDetour(nullptr, element, nullptr);
+    CHECK(g_doneAt == 0 && g_looking == 0);
+}
+
 void namesRunOut() {
     reset();
     void* element = gameSource();
@@ -487,6 +542,8 @@ int main() {
     refreshOnlyTouchesOurRows();
     nothingChangesWhenTheListIsNotThere();
     sourceChecks();
+    shopLayoutStaysIntact();
+    onlyTheSettingsSourceMatches();
     namesRunOut();
     secondOpeningStartsAgain();
     acceptTests();
