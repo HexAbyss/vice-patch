@@ -10,6 +10,8 @@ The addresses and offsets of this game build are in [`src/shared/pausehook.cpp`]
 
 Each time the pause menu opens, the game reads a layout source: six rows (Map to Settings), each with children of its own, and a hidden stack panel last. A parser function reads the source, and a moment later the widgets are attached. The list holds one widget row for each row of the source.
 
+The parser also sees shop panels with the same shape. Check that the parent is a stack panel and that the sixth child's internal name is `PREFAB_List_Item_Settings` before requesting or copying rows. In a shop that child can hold the description and counter. By the time the widgets have labels to check, any copies are already in the layout.
+
 A row is added by copying the Settings row's source with the game's own copy function and linking the copy into the source before the parser reads it. The game then builds, places and animates the copy like its own rows. A copy starts with three things that belong to Settings and have to change: a name, a label and an icon.
 
 ## Rules

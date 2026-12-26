@@ -27,6 +27,8 @@ Later versions can update themselves: the DLL checks for a new release when the 
 
 [docs/FEATURES.md](docs/FEATURES.md) describes each one.
 
+Vice Patch checks for the pause menu's Settings row before adding Mods and Exit game. This keeps shop descriptions and item counters from appearing more than once when Vice Patch adds the rows itself.
+
 Vice Patch works with Xbox and PlayStation (DualSense) controllers as well as the keyboard and mouse. A PlayStation controller does not need Steam to move through the Mods and Exit rows: Vice Patch reads it from what the game itself reads.
 
 ## Logs
