@@ -108,14 +108,25 @@ bool setup() {
 }
 
 using Snapshot = std::map<std::wstring, std::pair<long long, uintmax_t>>;
-std::wstring localAppData() {
+fs::path environmentPath(const wchar_t* name) {
     wchar_t buf[32768]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, 32768);
-    return n && n < 32768 ? std::wstring(buf, n) : std::wstring();
+    DWORD n = GetEnvironmentVariableW(name, buf, 32768);
+    return n && n < 32768 ? fs::path(buf) : fs::path();
 }
 std::vector<fs::path> saveRoots;
+bool hasLauncherRoot = false;
 void discoverRoots() {
     saveRoots.clear();
+    // A native runner can live in the cache while the launcher keeps player data on another drive.
+    // Only this title's save folder may confirm the request, even if the first save creates it.
+    const auto data = environmentPath(L"LARP_DATA_DIR");
+    hasLauncherRoot = data.is_absolute();
+    if (hasLauncherRoot) {
+        saveRoots.push_back(data / L"7952987A" / L"saves");
+        log("autosave: using the title's save folder in the launcher's data folder");
+        return;
+    }
+
     auto add = [](const fs::path& p) {
         std::error_code ec;
         if (!p.is_absolute() || !fs::is_directory(p, ec)) return;
@@ -146,14 +157,11 @@ void discoverRoots() {
             scanData(parent / L"data");
         }
     };
-    auto local = localAppData();
-    if (!local.empty()) scanAppData(fs::path(local));
-    wchar_t roaming[32768]{};
-    DWORD size = GetEnvironmentVariableW(L"APPDATA", roaming, 32768);
-    if (size && size < 32768) scanAppData(fs::path(roaming));
+    scanAppData(environmentPath(L"LOCALAPPDATA"));
+    scanAppData(environmentPath(L"APPDATA"));
     // Some standalone runners keep their data beside the executable.
     wchar_t exe[32768]{};
-    size = GetModuleFileNameW(nullptr, exe, 32768);
+    DWORD size = GetModuleFileNameW(nullptr, exe, 32768);
     if (size && size < 32768) {
         auto dir = fs::path(exe).parent_path();
         scanData(dir / L"data");
@@ -199,6 +207,10 @@ Snapshot snapshot() {
     }
     return out;
 }
+bool needsManifest(const Snapshot& before) {
+    return hasLauncherRoot || !before.empty();
+}
+
 // Filesystem discovery and manifest scans run only on the worker. In
 // particular, never traverse save trees from the menu/input loop.
 // Checks one committed save container at the same path that was detected:
@@ -269,6 +281,7 @@ DWORD WINAPI worker(LPVOID) {
     if (!setup()) { finish(Outcome::Failed); return 0; }
     ensureRoots();
     const Snapshot before = snapshot();
+    const bool checkDisk = needsManifest(before);
     log("autosave: %zu save manifests before the request", before.size());
     const ULONGLONG started = GetTickCount64();
     g_phase = Phase::Pending;
@@ -286,7 +299,7 @@ DWORD WINAPI worker(LPVOID) {
             finish(Outcome::Failed); return 0;
         }
         if (phase != Phase::Submitted) continue;
-        if (before.empty()) {   // no save folder known: the game's own state is all there is
+        if (!checkDisk) {   // no configured folder or previous autosave to check
             const ULONGLONG idle = g_idleSince.load();
             if (g_sawBusy.load() && idle && now - idle >= kIdleMs) {
                 log("autosave: the game finished saving (no save folder to check)");

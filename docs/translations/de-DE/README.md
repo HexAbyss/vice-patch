@@ -18,10 +18,10 @@ Spätere Versionen können sich selbst aktualisieren: Die DLL sucht beim Spielst
 
 ## Was es macht
 
-- **Spiel beenden:** eine Zeile „Spiel beenden“ am Ende des Pausenmenüs, in der Sprache des Spiels, die den Bildschirm des Spiels öffnet: speichern und beenden, abbrechen oder ohne Speichern beenden (gedrückt halten).
+- **Spiel beenden:** eine Zeile „Spiel beenden“ am Ende des Pausenmenüs, in der Sprache des Spiels, die den Bildschirm des Spiels öffnet: speichern und beenden, abbrechen oder ohne Speichern beenden (gedrückt halten). Nennt der Launcher seinen Datenordner, prüft „Speichern und beenden“ vor dem Schließen, ob dort ein neuer automatischer Spielstand liegt.
 - **Mods-Seite:** eine Zeile „Mods“ über „Spiel beenden“ öffnet den Einstellungsbildschirm des Spiels mit einem Reiter für Vice Patch, der die Bildschirmfilter des Spiels ausschaltet und den Schalter für die Update-Prüfung enthält.
 - **Bildschirmfilter:** die dunkle Vignette, der gelbgrüne Farbstich, das Filmkorn, die Linseneffekte und das Hitzeflimmern, jeweils auf der Mods-Seite abgeschwächt oder ausgeschaltet.
-- **Start überspringen:** geht von selbst über den dunklen Titelbildschirm hinaus.
+- **Start überspringen:** geht von selbst über den dunklen Titelbildschirm hinaus. Bei nativen Launchern mit geladenem TrueKeys drückt die Tastatur-Ausweichlösung die Eingabetaste, um das Profil anzunehmen. Ein nutzbarer Controller hat weiterhin Vorrang.
 - **Mauszeiger beim Controller:** Wenn du mit einem Controller spielst, erscheint der Mauszeiger nicht mehr im Spiel. Er kommt bei der ersten Eingabe mit Tastatur oder Maus zurück.
 - **Vibration:** Mit einem Controller beantworten die eigenen Bildschirme des Mods jede Bewegung und jede Auswahl mit einem kurzen Impuls.
 - **Updates:** eine Vollbildseite meldet dir im Spiel eine neue Version und installiert sie, wenn du zustimmst. Sie hat eine eigene Sprachauswahl.

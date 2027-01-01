@@ -18,10 +18,10 @@ Later versions can update themselves: the DLL checks for a new release when the 
 
 ## What it does
 
-- **Exit game:** an "Exit game" row at the end of the pause menu, in the game's language, which opens the game's own screen to save and quit, cancel, or quit without saving (held).
+- **Exit game:** an "Exit game" row at the end of the pause menu, in the game's language, which opens the game's own screen to save and quit, cancel, or quit without saving (held). When the launcher gives its data folder, "Save and quit" checks for a new autosave there before closing.
 - **Mods page:** a "Mods" row above "Exit game" opens the game's own Settings screen with a tab for Vice Patch, which takes the game's screen filters off and has the switch for the update check.
 - **Screen filters:** the dark vignette, the yellow-green tint, film grain, lens effects and heat haze, each turned down or off from the Mods page.
-- **Skip start:** passes the dark title screen by itself.
+- **Skip start:** passes the dark title screen by itself. On native launchers with TrueKeys loaded, the keyboard fallback presses Enter to accept the profile. A usable controller still takes priority.
 - **Pad cursor:** when you play with a controller (a pad), the mouse pointer no longer shows up in the game. It comes back at the first keyboard or mouse input.
 - **Vibration:** with a controller, the mod's own screens answer each move and choice with a short pulse.
 - **Updates:** a full-screen page tells you in the game when a new version is out and installs it if you say yes. It has its own language switch.

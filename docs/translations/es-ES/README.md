@@ -18,10 +18,10 @@ Las versiones posteriores pueden actualizarse solas: la DLL busca una versión n
 
 ## Qué hace
 
-- **Salir del juego:** una fila "Salir del juego" al final del menú de pausa, en el idioma del juego, que abre la pantalla del propio juego para guardar y salir, cancelar o salir sin guardar (manteniendo pulsado).
+- **Salir del juego:** una fila "Salir del juego" al final del menú de pausa, en el idioma del juego, que abre la pantalla del propio juego para guardar y salir, cancelar o salir sin guardar (manteniendo pulsado). Cuando el launcher indica su carpeta de datos, "Guardar y salir" comprueba que haya allí un autoguardado nuevo antes de cerrar.
 - **Página Mods:** una fila "Mods" encima de "Salir del juego" abre la propia pantalla de Ajustes del juego con una pestaña de Vice Patch, que quita los filtros de pantalla del juego y tiene el interruptor de la búsqueda de actualizaciones.
 - **Filtros de pantalla:** la viñeta oscura, el tono amarillo verdoso, el grano de película, los efectos de lente y el espejismo de calor, cada uno reducido o desactivado desde la página Mods.
-- **Saltar el inicio:** pasa sola la pantalla de título oscura.
+- **Saltar el inicio:** pasa sola la pantalla de título oscura. En los launchers nativos con TrueKeys cargado, la alternativa de teclado pulsa Intro para aceptar el perfil. Un mando utilizable sigue teniendo prioridad.
 - **Cursor con mando:** cuando juegas con un mando, el puntero del ratón deja de aparecer en el juego. Vuelve al primer uso del teclado o del ratón.
 - **Vibración:** con un mando, las pantallas propias del mod responden a cada movimiento y elección con un pulso corto.
 - **Actualizaciones:** una página a pantalla completa te avisa dentro del juego cuando hay una versión nueva y la instala si aceptas. Tiene su propio selector de idioma.

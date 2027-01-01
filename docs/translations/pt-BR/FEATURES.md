@@ -29,7 +29,7 @@ Detalhes: [src/features/exit-game/README.md](../../../src/features/exit-game/doc
 
 ## Pular a abertura
 
-O jogo abre em uma tela escura e espera um botão. O patch sabe pela memória do jogo que essa abertura está na tela e aperta o botão por você, primeiro pelo controle e com Shift como alternativa. Depois disso, o jogo mostra os comandos do dispositivo que você tem (controle de PlayStation ou Xbox).
+O jogo abre em uma tela escura e espera um botão. O patch sabe pela memória do jogo que essa abertura está na tela e aperta o botão por você, primeiro pelo controle e com uma tecla como alternativa: Shift, ou Enter em launchers nativos com o TrueKeys. Depois disso, o jogo mostra os comandos do dispositivo que você tem (controle de PlayStation ou Xbox).
 
 Detalhes: [src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.pt-BR.md).
 

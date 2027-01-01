@@ -29,7 +29,7 @@ Vice Patch 的全部功能，每項一節。每個功能在 `src/features/` 下�
 
 ## 略過開場
 
-遊戲開場是一個深色畫面並等待按鍵。修補程式從遊戲記憶體得知該開場正在顯示，並替你按下按鈕，優先使用手把，備用為 Shift。略過後，遊戲顯示你所用裝置（PlayStation 或 Xbox 手把）的按鍵提示。
+遊戲開場是一個深色畫面並等待按鍵。修補程式從遊戲記憶體得知該開場正在顯示，並替你按下按鈕，優先使用手把，備用為按鍵：Shift，在搭配 TrueKeys 的原生啟動器上則是 Enter。略過後，遊戲顯示你所用裝置（PlayStation 或 Xbox 手把）的按鍵提示。
 
 詳情：[src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.zh-TW.md)。
 

@@ -18,10 +18,10 @@ Kolejne wersje mogą aktualizować się same: biblioteka szuka nowej wersji przy
 
 ## Co robi
 
-- **Wyjdź z gry:** wiersz „Wyjdź z gry” na końcu menu pauzy, w języku gry, który otwiera ekran samej gry: zapisz i wyjdź, anuluj albo wyjdź bez zapisywania (przytrzymując).
+- **Wyjdź z gry:** wiersz „Wyjdź z gry” na końcu menu pauzy, w języku gry, który otwiera ekran samej gry: zapisz i wyjdź, anuluj albo wyjdź bez zapisywania (przytrzymując). Gdy launcher wskaże swój folder danych, „Zapisz i wyjdź” przed zamknięciem sprawdza, czy pojawił się w nim nowy autozapis.
 - **Strona Mods:** wiersz „Mods” nad „Wyjdź z gry” otwiera ekran Ustawień samej gry z kartą Vice Patch, która wyłącza filtry ekranu gry i ma przełącznik sprawdzania aktualizacji.
 - **Filtry ekranu:** ciemna winieta, żółtozielony odcień, ziarno filmowe, efekty obiektywu i mgiełka upału, każdy osłabiany lub wyłączany na stronie Mods.
-- **Pomijanie startu:** samo przechodzi przez ciemny ekran tytułowy.
+- **Pomijanie startu:** samo przechodzi przez ciemny ekran tytułowy. W natywnych launcherach z załadowanym TrueKeys awaryjna obsługa z klawiatury wciska Enter, aby zaakceptować profil. Działający pad nadal ma pierwszeństwo.
 - **Kursor przy padzie:** gdy grasz na padzie, wskaźnik myszy nie pojawia się już w grze. Wraca przy pierwszym użyciu klawiatury lub myszy.
 - **Wibracje:** przy grze na padzie własne ekrany moda odpowiadają na każdy ruch i wybór krótkim impulsem.
 - **Aktualizacje:** pełnoekranowa strona informuje w grze o nowej wersji i instaluje ją, jeśli się zgodzisz. Ma własny wybór języka.

@@ -29,7 +29,7 @@ Détails : [src/features/exit-game/README.md](../../../src/features/exit-game/do
 
 ## Passer l'ouverture
 
-Le jeu s'ouvre sur un écran sombre et attend un bouton. Le patch sait par la mémoire du jeu que cette ouverture est affichée et appuie sur le bouton à votre place, d'abord à la manette, avec Maj en secours. Ensuite, le jeu montre les invites du périphérique que vous avez (manette PlayStation ou Xbox).
+Le jeu s'ouvre sur un écran sombre et attend un bouton. Le patch sait par la mémoire du jeu que cette ouverture est affichée et appuie sur le bouton à votre place, d'abord à la manette, avec une touche en secours : Maj, ou Entrée sur les launchers natifs avec TrueKeys. Ensuite, le jeu montre les invites du périphérique que vous avez (manette PlayStation ou Xbox).
 
 Détails : [src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.fr-FR.md).
 

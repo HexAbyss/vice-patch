@@ -18,10 +18,10 @@ As próximas versões podem se atualizar sozinhas: a DLL procura uma versão nov
 
 ## O que ele faz
 
-- **Sair do jogo:** uma linha "Sair do jogo" no fim do menu de pausa, no idioma do jogo, que abre a tela do próprio jogo para salvar e sair, cancelar ou sair sem salvar (segurando).
+- **Sair do jogo:** uma linha "Sair do jogo" no fim do menu de pausa, no idioma do jogo, que abre a tela do próprio jogo para salvar e sair, cancelar ou sair sem salvar (segurando). Quando o launcher informa a pasta de dados dele, "Salvar e sair" confere se há um autosave novo ali antes de fechar.
 - **Página Mods:** uma linha "Mods" acima de "Sair do jogo" abre a própria tela de Configurações do jogo com uma aba do Vice Patch, que desliga os filtros de tela do jogo e tem a chave da verificação de atualizações.
 - **Filtros de tela:** a vinheta escura, o tom amarelo-esverdeado, a granulação, os efeitos de lente e a miragem de calor, cada um reduzido ou desligado na página Mods.
-- **Pular a tela inicial:** passa sozinho pela tela de título escura.
+- **Pular a tela inicial:** passa sozinho pela tela de título escura. Em launchers nativos com o TrueKeys carregado, a alternativa pelo teclado aperta Enter para aceitar o perfil. Um controle utilizável continua tendo prioridade.
 - **Cursor com controle:** quando você joga com um controle, o ponteiro do mouse não aparece mais no jogo. Ele volta no primeiro toque no teclado ou no mouse.
 - **Vibração:** com um controle, as telas do próprio mod respondem a cada movimento e escolha com um pulso curto.
 - **Atualizações:** uma página em tela cheia avisa dentro do jogo quando sai uma versão nova e a instala se você aceitar. Ela tem o próprio seletor de idioma.

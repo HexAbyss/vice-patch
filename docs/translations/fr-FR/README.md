@@ -18,10 +18,10 @@ Les versions suivantes peuvent se mettre à jour toutes seules : la DLL cherche 
 
 ## Ce qu'il fait
 
-- **Quitter le jeu :** une ligne « Quitter le jeu » à la fin du menu pause, dans la langue du jeu, qui ouvre l'écran du jeu pour sauvegarder et quitter, annuler ou quitter sans sauvegarder (appui maintenu).
+- **Quitter le jeu :** une ligne « Quitter le jeu » à la fin du menu pause, dans la langue du jeu, qui ouvre l'écran du jeu pour sauvegarder et quitter, annuler ou quitter sans sauvegarder (appui maintenu). Quand le launcher indique son dossier de données, « Sauvegarder et quitter » vérifie qu'une nouvelle sauvegarde automatique s'y trouve avant de fermer.
 - **Page Mods :** une ligne « Mods » au-dessus de « Quitter le jeu » ouvre l'écran Paramètres du jeu avec un onglet Vice Patch, qui retire les filtres d'écran du jeu et contient l'interrupteur de la vérification des mises à jour.
 - **Filtres d'écran :** le vignettage sombre, la teinte jaune-vert, le grain de film, les effets d'objectif et le mirage de chaleur, chacun atténué ou désactivé depuis la page Mods.
-- **Passer l'écran d'accueil :** franchit tout seul l'écran titre sombre.
+- **Passer l'écran d'accueil :** franchit tout seul l'écran titre sombre. Sur les launchers natifs avec TrueKeys chargé, le recours au clavier appuie sur Entrée pour accepter le profil. Une manette utilisable reste prioritaire.
 - **Pointeur et manette :** quand vous jouez à la manette, le pointeur de la souris n'apparaît plus dans le jeu. Il revient à la première action au clavier ou à la souris.
 - **Vibrations :** à la manette, les écrans propres au mod répondent à chaque déplacement et à chaque choix par une brève impulsion.
 - **Mises à jour :** une page en plein écran vous prévient en jeu quand une nouvelle version sort et l'installe si vous acceptez. Elle a son propre choix de langue.

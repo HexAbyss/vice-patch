@@ -29,7 +29,7 @@ Szczegóły: [src/features/exit-game/README.md](../../../src/features/exit-game/
 
 ## Pominięcie startu
 
-Gra otwiera się na ciemnym ekranie i czeka na przycisk. Łatka wie z pamięci gry, że ten ekran jest widoczny, i wciska przycisk za ciebie, najpierw padem, a awaryjnie klawiszem Shift. Potem gra pokazuje podpowiedzi twojego urządzenia (pad PlayStation lub Xbox).
+Gra otwiera się na ciemnym ekranie i czeka na przycisk. Łatka wie z pamięci gry, że ten ekran jest widoczny, i wciska przycisk za ciebie, najpierw padem, a awaryjnie klawiszem: Shift albo, w natywnych launcherach z TrueKeys, Enter. Potem gra pokazuje podpowiedzi twojego urządzenia (pad PlayStation lub Xbox).
 
 Szczegóły: [src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.pl-PL.md).
 

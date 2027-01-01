@@ -29,7 +29,7 @@ Einzelheiten: [src/features/exit-game/README.md](../../../src/features/exit-game
 
 ## Start überspringen
 
-Das Spiel öffnet mit einem dunklen Bildschirm und wartet auf eine Taste. Der Patch weiß aus dem Speicher des Spiels, dass dieser Startbildschirm läuft, und drückt die Taste für dich, zuerst mit dem Controller und ersatzweise mit Umschalt. Danach zeigt das Spiel die Tastenhinweise deines Geräts (PlayStation- oder Xbox-Controller).
+Das Spiel öffnet mit einem dunklen Bildschirm und wartet auf eine Taste. Der Patch weiß aus dem Speicher des Spiels, dass dieser Startbildschirm läuft, und drückt die Taste für dich, zuerst mit dem Controller und ersatzweise mit einer Taste: Umschalt oder, bei nativen Launchern mit TrueKeys, die Eingabetaste. Danach zeigt das Spiel die Tastenhinweise deines Geräts (PlayStation- oder Xbox-Controller).
 
 Einzelheiten: [src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.de-DE.md).
 

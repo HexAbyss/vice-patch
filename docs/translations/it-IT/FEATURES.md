@@ -29,7 +29,7 @@ Dettagli: [src/features/exit-game/README.md](../../../src/features/exit-game/doc
 
 ## Salta l'apertura
 
-Il gioco si apre su una schermata scura e aspetta un pulsante. La patch sa dalla memoria del gioco che quell'apertura è a schermo e preme il pulsante per te, prima con il controller e con Maiusc come ripiego. Poi il gioco mostra i comandi del dispositivo che hai (controller PlayStation o Xbox).
+Il gioco si apre su una schermata scura e aspetta un pulsante. La patch sa dalla memoria del gioco che quell'apertura è a schermo e preme il pulsante per te, prima con il controller e con un tasto come ripiego: Maiusc, oppure Invio sui launcher nativi con TrueKeys. Poi il gioco mostra i comandi del dispositivo che hai (controller PlayStation o Xbox).
 
 Dettagli: [src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.it-IT.md).
 

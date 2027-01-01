@@ -29,7 +29,7 @@ Detalles: [src/features/exit-game/README.md](../../../src/features/exit-game/doc
 
 ## Saltar el inicio
 
-El juego se abre en una pantalla oscura y espera un botón. El parche sabe por la memoria del juego que esa apertura está en pantalla y pulsa el botón por ti, primero con el mando y con Mayús como alternativa. Después, el juego muestra las indicaciones del dispositivo que tienes (mando de PlayStation o de Xbox).
+El juego se abre en una pantalla oscura y espera un botón. El parche sabe por la memoria del juego que esa apertura está en pantalla y pulsa el botón por ti, primero con el mando y con una tecla como alternativa: Mayús, o Intro en los launchers nativos con TrueKeys. Después, el juego muestra las indicaciones del dispositivo que tienes (mando de PlayStation o de Xbox).
 
 Detalles: [src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.es-ES.md).
 

@@ -29,7 +29,7 @@ Vice Patch 的全部功能，每项一节。每个功能在 `src/features/` 下�
 
 ## 跳过开场
 
-游戏开场是一个深色画面并等待按键。补丁从游戏内存得知该开场正在显示，并替你按下按钮，优先使用手柄，备用为 Shift。跳过后，游戏显示你所用设备（PlayStation 或 Xbox 手柄）的按键提示。
+游戏开场是一个深色画面并等待按键。补丁从游戏内存得知该开场正在显示，并替你按下按钮，优先使用手柄，备用为按键：Shift，在带 TrueKeys 的原生启动器上则是 Enter。跳过后，游戏显示你所用设备（PlayStation 或 Xbox 手柄）的按键提示。
 
 详情：[src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.zh-CN.md)。
 

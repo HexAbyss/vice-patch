@@ -29,7 +29,7 @@ Detalhes: [src/features/exit-game/README.md](../../../src/features/exit-game/doc
 
 ## Saltar a abertura
 
-O jogo abre num ecrã escuro e espera por um botão. O patch sabe pela memória do jogo que essa abertura está no ecrã e carrega no botão por si, primeiro pelo comando e com Shift como alternativa. Depois disso, o jogo mostra os comandos do dispositivo que tem (comando PlayStation ou Xbox).
+O jogo abre num ecrã escuro e espera por um botão. O patch sabe pela memória do jogo que essa abertura está no ecrã e carrega no botão por si, primeiro pelo comando e com uma tecla como alternativa: Shift, ou Enter em launchers nativos com o TrueKeys. Depois disso, o jogo mostra os comandos do dispositivo que tem (comando PlayStation ou Xbox).
 
 Detalhes: [src/features/skip-start/README.md](../../../src/features/skip-start/docs/README.pt-PT.md).
 
